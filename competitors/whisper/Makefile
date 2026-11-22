@@ -11,8 +11,16 @@ FLAGS_cpu    =
 FLAGS_cuda   = -DGGML_CUDA=1
 FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
 FLAGS_vulkan = -DGGML_VULKAN=1
+ENV_hip      = HIPCXX=$(shell hipconfig -l)/clang HIP_PATH=$(shell hipconfig -R)
 
-all: whisper.cpp/build/bin/whisper-cli $(MODELS:%=models/ggml-%.bin)
+.DEFAULT_GOAL := help
+
+help:
+	@echo "targets: build-whisper-cpp  whisper-cpp-models  install-ct2  ct2-models  clean"
+
+build-whisper-cpp: whisper.cpp/build/bin/whisper-cli
+
+whisper-cpp-models: $(MODELS:%=models/ggml-%.bin)
 
 whisper.cpp:
 	git clone --depth 1 --branch $(REF) https://github.com/ggml-org/whisper.cpp
@@ -20,7 +28,7 @@ whisper.cpp:
 # CPU flags (AVX2, AVX512, ...) are auto-detected by ggml (GGML_NATIVE=ON).
 whisper.cpp/build/bin/whisper-cli: whisper.cpp
 	@echo "backend: $(BACKEND)"
-	cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))
+	$(ENV_$(BACKEND)) cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))
 	cmake --build whisper.cpp/build -j $(JOBS)
 
 models/ggml-%.bin:
@@ -30,7 +38,7 @@ models/ggml-%.bin:
 clean:
 	rm -rf whisper.cpp/build
 
-.PHONY: all clean
+.PHONY: help build-whisper-cpp whisper-cpp-models clean
 
 # CTranslate2 models (float16 weights) for bench.py
 ct2-models: $(MODELS:%=models/ct2-%)
