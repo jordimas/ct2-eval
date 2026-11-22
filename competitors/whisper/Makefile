@@ -1,0 +1,48 @@
+REF     ?= v1.9.5
+MODELS  ?= medium large-v3
+JOBS    ?= $(shell nproc)
+CT2_VERSION ?= 4.9.1
+CT2_WHEEL   ?=
+
+# BACKEND=cpu|cuda|hip|vulkan; auto-detected when not set.
+BACKEND ?= $(or $(and $(shell command -v nvcc),cuda),$(and $(shell command -v hipcc),hip),$(and $(shell command -v glslc),vulkan),cpu)
+
+FLAGS_cpu    =
+FLAGS_cuda   = -DGGML_CUDA=1
+FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
+FLAGS_vulkan = -DGGML_VULKAN=1
+
+all: whisper.cpp/build/bin/whisper-cli $(MODELS:%=models/ggml-%.bin)
+
+whisper.cpp:
+	git clone --depth 1 --branch $(REF) https://github.com/ggml-org/whisper.cpp
+
+# CPU flags (AVX2, AVX512, ...) are auto-detected by ggml (GGML_NATIVE=ON).
+whisper.cpp/build/bin/whisper-cli: whisper.cpp
+	@echo "backend: $(BACKEND)"
+	cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))
+	cmake --build whisper.cpp/build -j $(JOBS)
+
+models/ggml-%.bin:
+	mkdir -p models
+	wget -O $@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$*.bin
+
+clean:
+	rm -rf whisper.cpp/build
+
+.PHONY: all clean
+
+# CTranslate2 models (float16 weights) for bench.py
+ct2-models: $(MODELS:%=models/ct2-%)
+
+models/ct2-%:
+	uv run ct2-transformers-converter --model openai/whisper-$* --output_dir $@ --quantization float16 --copy_files tokenizer.json preprocessor_config.json
+
+.PHONY: ct2-models
+
+# CTranslate2 from PyPI (CT2_VERSION) or from a local wheel: make install-ct2 CT2_WHEEL=path/to/ctranslate2-*.whl
+install-ct2:
+	uv sync
+	uv pip install --reinstall-package ctranslate2 $(or $(CT2_WHEEL),ctranslate2==$(CT2_VERSION))
+
+.PHONY: install-ct2

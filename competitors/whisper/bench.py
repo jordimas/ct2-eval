@@ -1,0 +1,180 @@
+import argparse, datetime, gc, html, io, json, os, platform, re, statistics, subprocess, time, wave
+from importlib.metadata import version
+from functools import cache
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).parent
+FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/168de341b3db6859a9bac1c50a2ef5e3b47647e0/%s/test/0000.parquet"
+LANG = {"en_us": "en", "es_419": "es"}
+
+
+def fleurs(cfg, seconds):
+    """First FLEURS test utterances totalling <= `seconds` of audio, as (wav, reference) pairs. Cached in data/."""
+    import soundfile as sf
+    from datasets import Audio, load_dataset
+    d = HERE / "data" / cfg
+    if not (d / "ref.tsv").exists():
+        d.mkdir(parents=True, exist_ok=True)
+        ds = load_dataset("parquet", data_files={"test": FLEURS % cfg}, split="test", streaming=True).cast_column("audio", Audio(decode=False))
+        total, refs = 0, []
+        for r in ds:
+            if total + r["num_samples"] / 16000 > seconds:
+                break
+            total += r["num_samples"] / 16000
+            x, sr = sf.read(io.BytesIO(r["audio"]["bytes"]))
+            sf.write(d / f"{r['id']}.wav", x, sr, subtype="PCM_16")
+            refs.append(f"{r['id']}\t{r['transcription']}")
+        (d / "ref.tsv").write_text("\n".join(refs) + "\n")
+    return [(d / f"{i}.wav", t) for i, t in (l.split("\t") for l in (d / "ref.tsv").read_text().splitlines())]
+
+
+@cache
+def load(path):
+    w = wave.open(str(path))
+    return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+
+
+def chunks(path):
+    a = load(path)
+    return [a[i:i + 480000] for i in range(0, len(a), 480000)]  # 30 s windows
+
+
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+def hardware():
+    gpus = sh("nvidia-smi --query-gpu=name --format=csv,noheader") or sh("rocminfo | awk '/Marketing Name/{n=$0} /Device Type: *GPU/{print n}' | cut -d: -f2 | sort -u")
+    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip(), "cores": os.cpu_count(),
+            "ram_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30),
+            "gpu": [g.strip() for g in gpus.splitlines() if g.strip()], "os": platform.platform()}
+
+
+def timed(f):
+    t = time.perf_counter()
+    return f(), time.perf_counter() - t
+
+
+def cpp(name, device, threads):
+    def run(path, lang, beam):
+        cmd = [HERE / "whisper.cpp/build/bin/whisper-cli", "-m", HERE / f"models/ggml-{name}.bin", "-f", path,
+               "-l", lang, "-bs", beam, "-t", threads, "-nt", "-nf"] + (["-ng"] if device == "cpu" else [])
+        r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True)
+        t = dict(re.findall(r"(load|total) time =\s*([\d.]+) ms", r.stderr))
+        return r.stdout.strip(), (float(t["total"]) - float(t["load"])) / 1000  # exclude model load
+    return run
+
+
+def hf(name, device, threads):
+    import torch, transformers as T
+    torch.set_num_threads(threads)
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
+    m = T.WhisperForConditionalGeneration.from_pretrained(f"openai/whisper-{name}", torch_dtype=dtype).to(device).eval()
+
+    def gen(path, lang, beam):
+        out = []
+        for c in chunks(path):
+            f = p(c, sampling_rate=16000, return_tensors="pt").input_features.to(device, dtype)
+            with torch.no_grad():
+                ids = m.generate(f, language=lang, task="transcribe", num_beams=beam, do_sample=False)
+            out += p.batch_decode(ids, skip_special_tokens=True)
+        return " ".join(s.strip() for s in out)
+    return lambda *a: timed(lambda: gen(*a))
+
+
+def ct2(name, device, threads):
+    import ctranslate2, transformers as T
+    p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
+    m = ctranslate2.models.Whisper(str(HERE / f"models/ct2-{name}"), device=device, intra_threads=threads)
+
+    def gen(path, lang, beam):
+        prompt = p.tokenizer.convert_tokens_to_ids(["<|startoftranscript|>", f"<|{lang}|>", "<|transcribe|>", "<|notimestamps|>"])
+        out = []
+        for c in chunks(path):
+            f = p(c, sampling_rate=16000, return_tensors="np").input_features
+            r = m.generate(ctranslate2.StorageView.from_array(f), [prompt], beam_size=beam)
+            out.append(p.decode(r[0].sequences_ids[0], skip_special_tokens=True).strip())
+        return " ".join(out)
+    return lambda *a: timed(lambda: gen(*a))
+
+
+BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
+
+
+def available(b, device):
+    if device == "cpu":
+        return True
+    if b == "hf":
+        import torch
+        return torch.cuda.is_available()
+    if b == "ct2":
+        import ctranslate2
+        return ctranslate2.get_cuda_device_count() > 0
+    return any(list(HERE.glob(f"whisper.cpp/build/**/libggml-{g}*")) for g in ("cuda", "hip", "vulkan"))  # cpp: built with a GPU backend
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--backends", default="cpp,hf,ct2")
+ap.add_argument("--models", default="medium,large-v3")
+ap.add_argument("--beams", default="1,5")
+ap.add_argument("--langs", default="en_us,es_419")
+ap.add_argument("--seconds", type=int, default=120, help="max audio per language")
+ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda"], help="all = every device available")
+ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
+ap.add_argument("--runs", type=int, default=3)
+a = ap.parse_args()
+
+import jiwer
+from transformers.models.whisper.english_normalizer import BasicTextNormalizer
+norm = BasicTextNormalizer()
+
+data = {c: fleurs(c, a.seconds) for c in a.langs.split(",")}
+out_dir = HERE / "results"
+out_dir.mkdir(exist_ok=True)
+beams = list(map(int, a.beams.split(",")))
+plan = []
+for d in ["cpu", "cuda"] if a.device == "all" else [a.device]:
+    for b in a.backends.split(","):
+        if available(b, d):
+            plan += [(d, m, b) for m in a.models.split(",")]
+        else:
+            print(f"skipping {b} on {d}: not available")
+total = len(plan) * len(beams) * len(data)
+rows = []
+for device, model, b in plan:
+    print(f"loading {b} {model} on {device}...", flush=True)
+    run = BACKENDS[b](model, device, a.threads)
+    wav0 = next(iter(data.values()))[0][0]
+    run(wav0, "en", 1)  # warm-up
+    for beam in beams:
+        for cfg, utts in data.items():
+            runs = [[run(w, LANG[cfg], beam) for w, _ in utts] for _ in range(a.runs)]
+            med = statistics.median(sum(t for _, t in r) for r in runs)
+            hyp = [norm(h) for h, _ in runs[0]]
+            wer = jiwer.wer([norm(t) for _, t in utts], hyp)
+            (out_dir / f"{device}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
+            rows.append((device, b, model, beam, cfg, med, med / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
+            print(f"[{len(rows)}/{total}] {device} {b} {model} beam={beam} {cfg}: {rows[-1][5]:.2f}s RTF {rows[-1][6]:.3f} WER {rows[-1][7]:.2f}%", flush=True)
+    del run
+    gc.collect()
+
+hdr = ["device", "backend", "model", "beam", "lang", "median_s", "rtf", "wer_pct"]
+whisper_cpp = sh(f"git -C {HERE}/whisper.cpp describe --tags") if "cpp" in a.backends else None
+hw = hardware()
+json.dump({"date": datetime.datetime.now().astimezone().isoformat(), "hardware": hw,
+           "software": {"python": platform.python_version(), "whisper.cpp": whisper_cpp,
+                        **{p: version(p) for p in ("ctranslate2", "transformers", "torch")}},
+           "settings": vars(a), "results": [dict(zip(hdr, r)) for r in rows]},
+          open(out_dir / "results.json", "w"), indent=2, default=str)
+th = "".join(f"<th>{h}</th>" for h in hdr)
+tr = "".join("<tr>" + "".join(f"<td>{html.escape(f'{c:.3f}' if isinstance(c, float) else str(c))}</td>" for c in r) + "</tr>" for r in rows)
+(out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
+<style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}</style>
+<h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
+threads={a.threads} runs={a.runs}</p><table><tr>{th}</tr>{tr}</table>""")
+print("\nwrote", out_dir / "results.json", out_dir / "results.html")
