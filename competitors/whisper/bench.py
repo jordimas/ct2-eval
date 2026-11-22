@@ -59,9 +59,9 @@ def timed(f):
     return f(), time.perf_counter() - t
 
 
-def cpp(name, device, threads):
+def cpp(name, device, threads, compute):
     def run(path, lang, beam):
-        cmd = [HERE / "whisper.cpp/build/bin/whisper-cli", "-m", HERE / f"models/ggml-{name}.bin", "-f", path,
+        cmd = [HERE / "whisper.cpp/build/bin/whisper-cli", "-m", HERE / f"models/ggml-{name}{'-q8_0' if compute == 'int8' else ''}.bin", "-f", path,
                "-l", lang, "-bs", beam, "-t", threads, "-nt", "-nf"] + (["-ng"] if device == "cpu" else [])
         r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True)
         t = dict(re.findall(r"(load|total) time =\s*([\d.]+) ms", r.stderr))
@@ -69,12 +69,14 @@ def cpp(name, device, threads):
     return run
 
 
-def hf(name, device, threads):
+def hf(name, device, threads, compute):
     import torch, transformers as T
     torch.set_num_threads(threads)
-    dtype = torch.float16 if device == "cuda" else torch.float32
+    dtype = torch.float16 if compute == "fp16" else torch.float32
     p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
     m = T.WhisperForConditionalGeneration.from_pretrained(f"openai/whisper-{name}", torch_dtype=dtype).to(device).eval()
+    if compute == "int8":
+        m = torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
 
     def gen(path, lang, beam):
         out = []
@@ -87,10 +89,11 @@ def hf(name, device, threads):
     return lambda *a: timed(lambda: gen(*a))
 
 
-def ct2(name, device, threads):
+def ct2(name, device, threads, compute):
     import ctranslate2, transformers as T
     p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
-    m = ctranslate2.models.Whisper(str(HERE / f"models/ct2-{name}"), device=device, intra_threads=threads)
+    m = ctranslate2.models.Whisper(str(HERE / f"models/ct2-{name}"), device=device, intra_threads=threads,
+                                  compute_type={"fp32": "float32", "fp16": "float16", "int8": "int8"}[compute])
 
     def gen(path, lang, beam):
         prompt = p.tokenizer.convert_tokens_to_ids(["<|startoftranscript|>", f"<|{lang}|>", "<|transcribe|>", "<|notimestamps|>"])
@@ -104,6 +107,9 @@ def ct2(name, device, threads):
 
 
 BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
+# Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
+COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]},
+           "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]}}
 
 
 def available(b, device):
@@ -122,7 +128,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
 ap.add_argument("--models", default="medium,large-v3")
 ap.add_argument("--beams", default="1,5")
-ap.add_argument("--langs", default="en_us,es_419")
+ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
+ap.add_argument("--langs", default="en_us")
 ap.add_argument("--seconds", type=int, default=120, help="max audio per language")
 ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda"], help="all = every device available")
 ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
@@ -141,14 +148,14 @@ plan = []
 for d in ["cpu", "cuda"] if a.device == "all" else [a.device]:
     for b in a.backends.split(","):
         if available(b, d):
-            plan += [(d, m, b) for m in a.models.split(",")]
+            plan += [(d, c, m, b) for c in COMPUTE[d][b] if a.compute in ("all", c) for m in a.models.split(",")]
         else:
             print(f"skipping {b} on {d}: not available")
 total = len(plan) * len(beams) * len(data)
 rows = []
-for device, model, b in plan:
-    print(f"loading {b} {model} on {device}...", flush=True)
-    run = BACKENDS[b](model, device, a.threads)
+for device, compute, model, b in plan:
+    print(f"loading {b} {model} {compute} on {device}...", flush=True)
+    run = BACKENDS[b](model, device, a.threads, compute)
     wav0 = next(iter(data.values()))[0][0]
     run(wav0, "en", 1)  # warm-up
     for beam in beams:
@@ -157,13 +164,13 @@ for device, model, b in plan:
             med = statistics.median(sum(t for _, t in r) for r in runs)
             hyp = [norm(h) for h, _ in runs[0]]
             wer = jiwer.wer([norm(t) for _, t in utts], hyp)
-            (out_dir / f"{device}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
-            rows.append((device, b, model, beam, cfg, med, med / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
-            print(f"[{len(rows)}/{total}] {device} {b} {model} beam={beam} {cfg}: {rows[-1][5]:.2f}s RTF {rows[-1][6]:.3f} WER {rows[-1][7]:.2f}%", flush=True)
+            (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
+            rows.append((device, compute, b, model, beam, cfg, med, med / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
+            print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {rows[-1][6]:.2f}s RTF {rows[-1][7]:.3f} WER {rows[-1][8]:.2f}%", flush=True)
     del run
     gc.collect()
 
-hdr = ["device", "backend", "model", "beam", "lang", "median_s", "rtf", "wer_pct"]
+hdr = ["device", "compute", "backend", "model", "beam", "lang", "median_s", "rtf", "wer_pct"]
 whisper_cpp = sh(f"git -C {HERE}/whisper.cpp describe --tags") if "cpp" in a.backends else None
 hw = hardware()
 json.dump({"date": datetime.datetime.now().astimezone().isoformat(), "hardware": hw,
@@ -171,10 +178,30 @@ json.dump({"date": datetime.datetime.now().astimezone().isoformat(), "hardware":
                         **{p: version(p) for p in ("ctranslate2", "transformers", "torch")}},
            "settings": vars(a), "results": [dict(zip(hdr, r)) for r in rows]},
           open(out_dir / "results.json", "w"), indent=2, default=str)
-th = "".join(f"<th>{h}</th>" for h in hdr)
-tr = "".join("<tr>" + "".join(f"<td>{html.escape(f'{c:.3f}' if isinstance(c, float) else str(c))}</td>" for c in r) + "</tr>" for r in rows)
+NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
+sections = ""
+for device in dict.fromkeys(r[0] for r in rows):
+    for group in ("int8", "float"):  # grouped by compute class: engines side by side
+        rs = [r for r in rows if r[0] == device and (r[1] == "int8") == (group == "int8")]
+        if not rs:
+            continue
+        engines = {r[2]: r[1] for r in rs}  # engine -> its compute type in this group
+        head = "".join(f'<th colspan=3>{NAMES[e]} ({c})</th>' for e, c in engines.items())
+        sub = "<th>WER %</th><th>time s</th><th>RTF</th>" * len(engines)
+        cell = {(r[2], r[3], r[4], r[5]): r for r in rs}
+        body = ""
+        for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
+            got = {e: cell[(e, m, beam, lang)] for e in engines if (e, m, beam, lang) in cell}
+            best = {i: min(round(r[i], 3 if i == 7 else 2) for r in got.values()) for i in (8, 6, 7)}  # lowest WER, time, RTF
+
+            def td(r, i):
+                v = round(r[i], 3 if i == 7 else 2)
+                return f"<td><b>{v:.{3 if i == 7 else 2}f}</b></td>" if v == best[i] else f"<td>{v:.{3 if i == 7 else 2}f}</td>"
+            body += f"<tr><th>{m}</th><th>{beam}</th><th>{lang}</th>" + "".join(
+                td(got[e], 8) + td(got[e], 6) + td(got[e], 7) if e in got else "<td></td>" * 3 for e in engines) + "</tr>"
+        sections += f"<h2>{device} / {group}</h2><table><tr><th rowspan=2>model</th><th rowspan=2>beam</th><th rowspan=2>lang</th>{head}</tr><tr>{sub}</tr>{body}</table>"
 (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
-<style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}</style>
+<style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}</style>
 <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
-threads={a.threads} runs={a.runs}</p><table><tr>{th}</tr>{tr}</table>""")
+threads={a.threads} runs={a.runs}</p>{sections}""")
 print("\nwrote", out_dir / "results.json", out_dir / "results.html")

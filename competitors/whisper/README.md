@@ -1,6 +1,6 @@
 # Whisper benchmark
 
-Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 1 and 5, using the first ~2 minutes of the FLEURS test split (`en_us`, `es_419`). Reports median time, RTF and WER.
+Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 1 and 5, using the first ~2 minutes of the FLEURS test split (`en_us`, English only). Reports median time, RTF and WER.
 
 ## Setup
 
@@ -8,7 +8,7 @@ Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`
 
 ```sh
 make build-whisper-cpp    # clone and build whisper.cpp (GPU backend auto-detected)
-make whisper-cpp-models   # download the ggml models
+make whisper-cpp-models   # download the ggml models and quantize them to q8_0 (int8)
 make install-ct2          # CTranslate2 4.9.1
 make ct2-models           # convert the Whisper models to CTranslate2
 ```
@@ -24,9 +24,16 @@ uv run bench.py                  # every available device (cpu, cuda)
 uv run bench.py --device cpu     # or --device cuda
 ```
 
+Each engine runs every compute type it supports (`--compute int8` to restrict):
+
+| device | whisper.cpp | HF transformers | CTranslate2 |
+|---|---|---|---|
+| cpu | fp16 weights, int8 (q8_0) | fp32, int8 (torch dynamic quantization) | fp32, int8 |
+| cuda | fp16, int8 (q8_0) | fp16 | fp16, int8 |
+
 Options: `--backends cpp,hf,ct2`, `--models`, `--beams`, `--langs`, `--seconds`, `--threads`, `--runs`.
 
 The console shows progress only. Results go to `results/`:
 - `results.json`: hardware, software versions, settings and results.
-- `results.html`: the results table.
+- `results.html`: one table per device and compute group (`int8`, `float`), engines side by side with WER, time and RTF.
 - Transcripts, one file per run.

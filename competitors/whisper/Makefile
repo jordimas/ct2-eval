@@ -20,7 +20,7 @@ help:
 
 build-whisper-cpp: whisper.cpp/build/bin/whisper-cli
 
-whisper-cpp-models: $(MODELS:%=models/ggml-%.bin)
+whisper-cpp-models: $(MODELS:%=models/ggml-%.bin) $(MODELS:%=models/ggml-%-q8_0.bin)
 
 whisper.cpp:
 	git clone --depth 1 --branch $(REF) https://github.com/ggml-org/whisper.cpp
@@ -31,9 +31,13 @@ whisper.cpp/build/bin/whisper-cli: whisper.cpp
 	$(ENV_$(BACKEND)) cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))
 	cmake --build whisper.cpp/build -j $(JOBS)
 
-models/ggml-%.bin:
+$(MODELS:%=models/ggml-%.bin): models/ggml-%.bin:
 	mkdir -p models
 	wget -O $@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$*.bin
+
+# int8 variant of a ggml model (needs build-whisper-cpp first)
+$(MODELS:%=models/ggml-%-q8_0.bin): models/ggml-%-q8_0.bin: models/ggml-%.bin
+	whisper.cpp/build/bin/whisper-quantize $< $@ q8_0
 
 clean:
 	rm -rf whisper.cpp/build
