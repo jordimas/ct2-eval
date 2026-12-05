@@ -182,7 +182,7 @@ for d in ["cpu", "cuda"] if a.device == "all" else [a.device]:
             plan += [(d, c, m, b) for c in COMPUTE[d][base(b)] if a.compute in ("all", c) for m in a.models.split(",")]
         else:
             print(f"skipping {b} on {d}: not available")
-hdr = ["device", "compute", "backend", "model", "beam", "lang", "median_s", "rtf", "wer_pct"]
+hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct"]
 prev = out_dir / "results.json"  # resume: keep earlier results and skip what is already done (delete the file to rerun)
 prev_json = json.load(open(prev)) if prev.exists() else {}
 prev_software = prev_json.get("software", {})
@@ -190,7 +190,7 @@ for b in a.backends.split(","):  # ct2@x.y.z must run in an environment with tha
     if "@" in b:
         import ctranslate2
         assert ctranslate2.__version__ == b.split("@")[1], f"{b}: installed CTranslate2 is {ctranslate2.__version__}"
-rows = [tuple(r[k] for k in hdr) for r in prev_json.get("results", [])]
+rows = [tuple(r.get(k, r.get("median_s") if k == "mean_s" else None) for k in hdr) for r in prev_json.get("results", [])]  # older files: median_s, no std_s
 done = {(r[0], r[1], r[3], r[2]) for r in rows}
 plan = [p for p in plan if p not in done]
 total = len(rows) + len(plan) * len(beams) * len(data)
@@ -215,16 +215,16 @@ def report():
             body = ""
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
-                best = {i: min(round(r[i], 3) for r in grp) for i in (8, 6, 7)}  # lowest WER, time, RTF
+                best = {i: min(round(r[i], 3) for r in grp) for i in (9, 6, 8)}  # lowest WER, time, RTF
 
                 def td(r, i):
-                    v = f"{r[i]:.{3 if i == 7 else 2}f}"
-                    return f"<td><b>{v}</b></td>" if round(r[i], 3) == best[i] else f"<td>{v}</td>"
+                    v = f"{r[i]:.{3 if i == 8 else 2}f}"
+                    return f'<td class=win>{v}</td>' if round(r[i], 3) == best[i] else f"<td>{v}</td>"
                 for k, r in enumerate(grp):
-                    body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th><th rowspan={len(grp)}>{lang}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 8)}{td(r, 6)}{td(r, 7)}</tr>"
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>lang</th><th>engine</th><th>compute</th><th>WER %</th><th>time s</th><th>RTF</th></tr>{body}</table>"
+                    body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{"" if r[7] is None else f"{r[7]:.2f}"}</td>{td(r, 8)}</tr>"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
-    <style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}</style>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs}</p>{sections}""")
 
@@ -239,12 +239,13 @@ for device, compute, model, b in plan:
             continue  # greedy only
         for cfg, utts in data.items():
             runs = [[run(w, LANG[cfg], beam) for w, _ in utts] for _ in range(a.runs)]
-            med = statistics.median(sum(t for _, t in r) for r in runs)
+            totals = [sum(t for _, t in r) for r in runs]
+            avg, std = statistics.mean(totals), (statistics.stdev(totals) if len(totals) > 1 else 0.0)
             hyp = [norm(h) for h, _ in runs[0]]
             wer = jiwer.wer([norm(t) for _, t in utts], hyp)
             (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
-            rows.append((device, compute, b, model, beam, cfg, med, med / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
-            print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {rows[-1][6]:.2f}s RTF {rows[-1][7]:.3f} WER {rows[-1][8]:.2f}%", flush=True)
+            rows.append((device, compute, b, model, beam, cfg, avg, std, avg / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
+            print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {avg:.2f}±{std:.2f}s RTF {rows[-1][8]:.3f} WER {rows[-1][9]:.2f}%", flush=True)
     del run
     gc.collect()
     report()  # refresh results.json / results.html after each engine/compute/model

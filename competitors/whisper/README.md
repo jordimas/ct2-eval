@@ -1,6 +1,6 @@
 # Whisper benchmark
 
-Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 1 and 5, using the first ~2 minutes of the FLEURS test split (`en_us`, English only). Reports median time, RTF and WER.
+Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 1 and 5, using the first ~2 minutes of the FLEURS test split (`en_us`, English only). Reports WER, average time over `--runs` runs with its standard deviation, and RTF.
 
 ## Setup
 

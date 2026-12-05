@@ -7,7 +7,7 @@ CT2_WHEEL   ?=
 # BACKEND=cpu|cuda|hip|vulkan; auto-detected when not set.
 BACKEND ?= $(or $(and $(shell command -v nvcc),cuda),$(and $(shell command -v hipcc),hip),$(and $(shell command -v glslc),vulkan),cpu)
 
-FLAGS_cpu    =
+FLAGS_cpu    = -DGGML_NATIVE=ON
 FLAGS_cuda   = -DGGML_CUDA=1
 FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
 FLAGS_vulkan = -DGGML_VULKAN=1
@@ -25,7 +25,8 @@ whisper-cpp-models: $(MODELS:%=models/ggml-%.bin) $(MODELS:%=models/ggml-%-q8_0.
 whisper.cpp:
 	git clone --depth 1 --branch $(REF) https://github.com/ggml-org/whisper.cpp
 
-# CPU flags (AVX2, AVX512, ...) are auto-detected by ggml (GGML_NATIVE=ON).
+# GGML_NATIVE=ON: ggml compiles for the build machine's CPU (AVX2/AVX512 on x86, NEON/dotprod/i8mm/SVE on arm).
+# The result is only valid on that CPU, so CI keys its build cache on the CPU model.
 whisper.cpp/build/bin/whisper-cli: whisper.cpp
 	@echo "backend: $(BACKEND)"
 	$(ENV_$(BACKEND)) cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))

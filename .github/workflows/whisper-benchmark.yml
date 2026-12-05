@@ -14,7 +14,7 @@ on:
         default: "120"
         type: string
       runs:
-        description: Timed runs per configuration (median reported)
+        description: Timed runs per configuration (average and std reported)
         default: "3"
         type: string
 
@@ -23,8 +23,12 @@ env:
 
 jobs:
   whisper-benchmark:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
     permissions:
       contents: read
     env:
@@ -39,10 +43,31 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Build whisper.cpp and fetch models
+      # whisper.cpp is built with -march=native (GGML_NATIVE), so the key includes the CPU model:
+      # a cached binary is never restored onto a different CPU.
+      - name: Cache key
+        id: cpu
+        run: echo "id=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo | md5sum | cut -c1-12)-$(uname -m)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache whisper.cpp build
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: competitors/whisper/whisper.cpp
+          key: whisper-cpp-${{ hashFiles('competitors/whisper/Makefile') }}-${{ matrix.os }}-${{ steps.cpu.outputs.id }}
+
+      - name: Build whisper.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: make build-whisper-cpp BACKEND=cpu
+
+      - name: Show whisper.cpp build optimisation
         run: |
-          make build-whisper-cpp BACKEND=cpu MODELS="${MODELS//,/ }"
-          make whisper-cpp-models MODELS="${MODELS//,/ }"
+          grep -E 'GGML_NATIVE|CMAKE_BUILD_TYPE|GGML_CPU_ARM_ARCH' whisper.cpp/build/CMakeCache.txt || true
+          grep -m1 -E '^flags|^Features' /proc/cpuinfo | cut -c1-400
+          whisper.cpp/build/bin/whisper-cli --help 2>&1 | head -1 || true
+
+      - name: Fetch whisper.cpp models
+        run: make whisper-cpp-models MODELS="${MODELS//,/ }"
 
       # Models are converted once; any of the tested versions can read them.
       - name: Install CTranslate2 and convert models
@@ -61,12 +86,14 @@ jobs:
 
       - name: Summary
         if: always()
-        run: python3 -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### Runner: ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
+          python3 -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: whisper-benchmark-report
+          name: whisper-benchmark-report-${{ matrix.os }}
           path: |
             competitors/whisper/results/results.html
             competitors/whisper/results/results.json
