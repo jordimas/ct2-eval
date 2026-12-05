@@ -1,6 +1,6 @@
 # T5Gemma benchmark
 
-Encoder-decoder counterpart of the [whisper](../whisper) benchmark. Compares HF transformers and CTranslate2 on T5Gemma (`t5gemma-b-b-prefixlm-it`, `t5gemma-2b-2b-prefixlm-it`) translating English to Spanish (Mexico) with the first 100 segments of [WMT24++](https://huggingface.co/datasets/google/wmt24pp) (pinned revision). Reports BLEU (sacrebleu, 13a), average time over `--runs` runs with its standard deviation, and generated tokens/s. Default beams: 1 and 4.
+Encoder-decoder counterpart of the [whisper](../whisper) benchmark. Compares HF transformers and CTranslate2 on T5Gemma (`t5gemma-b-b-prefixlm-it`, `t5gemma-2b-2b-prefixlm-it`) translating English to Spanish (Mexico) with the first 100 segments of [WMT24++](https://huggingface.co/datasets/google/wmt24pp) (pinned revision). Reports BLEU (sacrebleu, 13a), average time over `--runs` runs with its standard deviation, and generated tokens/s. Default beam: 1 (greedy).
 
 llama.cpp is not included: it has no T5Gemma architecture (only T5 and the T5 encoder).
 

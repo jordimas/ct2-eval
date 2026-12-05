@@ -15,7 +15,7 @@ on:
         type: string
       beams:
         description: Beam sizes, e.g. "1,4"
-        default: "1,4"
+        default: "1"
         type: string
       runs:
         description: Timed runs per configuration (average and std reported)

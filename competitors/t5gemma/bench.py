@@ -104,7 +104,7 @@ def available(b, device):
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="hf,ct2")
 ap.add_argument("--models", default="t5gemma-b-b-prefixlm-it,t5gemma-2b-2b-prefixlm-it")
-ap.add_argument("--beams", default="1,4", help="beam sizes, e.g. 1,4")
+ap.add_argument("--beams", default="1", help="beam sizes, e.g. 1,4")
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
 ap.add_argument("--langs", default="es_MX")
 ap.add_argument("--segments", type=int, default=100, help="max segments per language")
