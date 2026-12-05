@@ -1,4 +1,7 @@
 import argparse
+import contextlib
+import os
+import sys
 import time
 import sentencepiece as spm
 import ctranslate2
@@ -59,6 +62,14 @@ parser.add_argument(
     dest="no_verbose",
     help="Disable verbose output.",
 )
+parser.add_argument(
+    "--suppress_rocm_timestamp_warnings",
+    action="store_true",
+    help=(
+        "Suppress native ROCm timestamp warnings emitted on stderr during GPU "
+        "translation calls."
+    ),
+)
 args = parser.parse_args()
 
 verbose = not args.no_verbose
@@ -70,6 +81,34 @@ num_sentences = args.num_sentences
 max_batch_size = args.max_batch_size
 batch_type = args.batch_type
 devices = ["cpu", "cuda"]
+
+
+@contextlib.contextmanager
+def suppress_native_stderr(enabled):
+    """Temporarily redirect the process-level stderr file descriptor."""
+    if not enabled:
+        yield
+        return
+
+    sys.stderr.flush()
+    saved_stderr_fd = os.dup(2)
+    try:
+        with open(os.devnull, "w", encoding="utf-8") as devnull:
+            os.dup2(devnull.fileno(), 2)
+            yield
+    finally:
+        sys.stderr.flush()
+        os.dup2(saved_stderr_fd, 2)
+        os.close(saved_stderr_fd)
+
+
+def translate_batch(translator, tokenized_sentences, *, suppress_native_warnings):
+    with suppress_native_stderr(suppress_native_warnings):
+        return translator.translate_batch(
+            tokenized_sentences,
+            max_batch_size=max_batch_size,
+            batch_type=batch_type,
+        )
 
 # ------------------------
 # Load tokenizer
@@ -146,107 +185,111 @@ for device in devices:
                 f"\nTesting compute_type: {compute_type} ({warmup_runs} warm-up + {num_runs} timed runs)"
             )
 
-        try:
-            # Load translator for this device and compute type
-            translator = ctranslate2.Translator(
-                model_path,
-                compute_type=compute_type,
-                device=device,
-            )
-        except RuntimeError as e:
-            if verbose:
-                print(f"  WARNING: Skipping {compute_type} - {e}")
-            continue
-
-        # ------------------------
-        # Warm-up runs
-        # ------------------------
-        for warmup_idx in range(warmup_runs):
-            warmup_start = time.time()
-            _ = translator.translate_batch(
-                tokenized_sentences,
-                max_batch_size=max_batch_size,
-                batch_type=batch_type,
-            )
-            warmup_elapsed = time.time() - warmup_start
-            if verbose:
-                print(f"  Warm-up {warmup_idx + 1}/{warmup_runs}: {warmup_elapsed:.2f}s")
-
-        # ------------------------
-        # Timed runs
-        # ------------------------
-        run_bleus = []
-        run_times = []
-        run_tokens_per_sec = []
-
-        for run_idx in range(num_runs):
-            start_time = time.time()
-            translated_batches = translator.translate_batch(
-                tokenized_sentences,
-                max_batch_size=max_batch_size,
-                batch_type=batch_type,
-            )
-            end_time = time.time()
-            elapsed_time = end_time - start_time
-
-            # Decode results
-            translations = [
-                tokenizer.decode(t.hypotheses[0]) for t in translated_batches
-            ]
-
-            # Compute BLEU score
-            bleu_score = bleu.corpus_score(translations, [catalan_references])
-            tokens_per_sec = total_tokens / elapsed_time
-
-            # Store run metrics
-            run_bleus.append(bleu_score.score)
-            run_times.append(elapsed_time)
-            run_tokens_per_sec.append(tokens_per_sec)
-
-            if verbose:
-                print(
-                    f"  Run {run_idx + 1}/{num_runs}: BLEU: {bleu_score.score:.2f} | "
-                    f"Time: {elapsed_time:.2f}s | Tokens/sec: {tokens_per_sec:.2f}"
+        suppress_rocm_warnings = (
+            args.suppress_rocm_timestamp_warnings and device == "cuda"
+        )
+        with suppress_native_stderr(suppress_rocm_warnings):
+            try:
+                # Load translator for this device and compute type
+                translator = ctranslate2.Translator(
+                    model_path,
+                    compute_type=compute_type,
+                    device=device,
                 )
+            except RuntimeError as e:
+                if verbose:
+                    print(f"  WARNING: Skipping {compute_type} - {e}")
+                continue
 
-        # Clean up translator after all runs for this compute type
-        del translator
+            # ------------------------
+            # Warm-up runs
+            # ------------------------
+            for warmup_idx in range(warmup_runs):
+                warmup_start = time.time()
+                _ = translate_batch(
+                    translator,
+                    tokenized_sentences,
+                    suppress_native_warnings=False,
+                )
+                warmup_elapsed = time.time() - warmup_start
+                if verbose:
+                    print(f"  Warm-up {warmup_idx + 1}/{warmup_runs}: {warmup_elapsed:.2f}s")
 
-        # Calculate mean and std for all metrics
-        results.append(
-            {
-                "device": device,
-                "compute_type": compute_type,
-                "bleu_mean": np.mean(run_bleus),
-                "bleu_std": np.std(run_bleus),
-                "time_mean": np.mean(run_times),
-                "time_std": np.std(run_times),
-                "tokens_per_sec_mean": np.mean(run_tokens_per_sec),
-                "tokens_per_sec_std": np.std(run_tokens_per_sec),
-                "num_runs": num_runs,
-                "warmup_runs": warmup_runs,
-            }
-        )
+            # ------------------------
+            # Timed runs
+            # ------------------------
+            run_bleus = []
+            run_times = []
+            run_tokens_per_sec = []
 
-        bleu_cv = (
-            (np.std(run_bleus) / np.mean(run_bleus) * 100) if np.mean(run_bleus) != 0 else 0
-        )
-        time_cv = (
-            (np.std(run_times) / np.mean(run_times) * 100) if np.mean(run_times) != 0 else 0
-        )
-        tps_cv = (
-            (np.std(run_tokens_per_sec) / np.mean(run_tokens_per_sec) * 100)
-            if np.mean(run_tokens_per_sec) != 0
-            else 0
-        )
+            for run_idx in range(num_runs):
+                start_time = time.time()
+                translated_batches = translate_batch(
+                    translator,
+                    tokenized_sentences,
+                    suppress_native_warnings=False,
+                )
+                end_time = time.time()
+                elapsed_time = end_time - start_time
 
-        if verbose:
-            print(f"  ──────────────────────────────────────────────────────────────")
-            print(
-                f"  Summary: BLEU: {np.mean(run_bleus):.2f} ± {bleu_cv:.1f}% | "
-                f"Time: {np.mean(run_times):.2f}s ± {time_cv:.1f}% | "
-                f"Tokens/sec: {np.mean(run_tokens_per_sec):.2f} ± {tps_cv:.1f}%"
+                # Decode results
+                translations = [
+                    tokenizer.decode(t.hypotheses[0]) for t in translated_batches
+                ]
+
+                # Compute BLEU score
+                bleu_score = bleu.corpus_score(translations, [catalan_references])
+                tokens_per_sec = total_tokens / elapsed_time
+
+                # Store run metrics
+                run_bleus.append(bleu_score.score)
+                run_times.append(elapsed_time)
+                run_tokens_per_sec.append(tokens_per_sec)
+
+                if verbose:
+                    print(
+                        f"  Run {run_idx + 1}/{num_runs}: BLEU: {bleu_score.score:.2f} | "
+                        f"Time: {elapsed_time:.2f}s | Tokens/sec: {tokens_per_sec:.2f}"
+                    )
+
+            # Clean up translator after all runs for this compute type
+            del translator
+
+            # Calculate mean and std for all metrics
+            results.append(
+                {
+                    "device": device,
+                    "compute_type": compute_type,
+                    "bleu_mean": np.mean(run_bleus),
+                    "bleu_std": np.std(run_bleus),
+                    "time_mean": np.mean(run_times),
+                    "time_std": np.std(run_times),
+                    "tokens_per_sec_mean": np.mean(run_tokens_per_sec),
+                    "tokens_per_sec_std": np.std(run_tokens_per_sec),
+                    "num_runs": num_runs,
+                    "warmup_runs": warmup_runs,
+                }
             )
+
+            bleu_cv = (
+                (np.std(run_bleus) / np.mean(run_bleus) * 100) if np.mean(run_bleus) != 0 else 0
+            )
+            time_cv = (
+                (np.std(run_times) / np.mean(run_times) * 100) if np.mean(run_times) != 0 else 0
+            )
+            tps_cv = (
+                (np.std(run_tokens_per_sec) / np.mean(run_tokens_per_sec) * 100)
+                if np.mean(run_tokens_per_sec) != 0
+                else 0
+            )
+
+            if verbose:
+                print(f"  ──────────────────────────────────────────────────────────────")
+                print(
+                    f"  Summary: BLEU: {np.mean(run_bleus):.2f} ± {bleu_cv:.1f}% | "
+                    f"Time: {np.mean(run_times):.2f}s ± {time_cv:.1f}% | "
+                    f"Tokens/sec: {np.mean(run_tokens_per_sec):.2f} ± {tps_cv:.1f}%"
+                )
 
 
 # ------------------------
