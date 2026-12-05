@@ -16,7 +16,7 @@ ENV_hip      = HIPCXX=$(shell hipconfig -l)/clang HIP_PATH=$(shell hipconfig -R)
 .DEFAULT_GOAL := help
 
 help:
-	@echo "targets: build-whisper-cpp  whisper-cpp-models  install-ct2  ct2-models  clean"
+	@echo "targets: build-whisper-cpp  whisper-cpp-models  install-ct2  ct2-models  clean  (opt-in: install-sherpa  sherpa-models)"
 
 build-whisper-cpp: whisper.cpp/build/bin/whisper-cli
 
@@ -58,3 +58,16 @@ install-ct2:
 	uv pip install --reinstall-package ctranslate2 $(or $(CT2_WHEEL),ctranslate2==$(CT2_VERSION))
 
 .PHONY: install-ct2
+
+# Opt-in sherpa-onnx engine (not run by default): make install-sherpa sherpa-models; uv run bench.py --backends sherpa
+install-sherpa:
+	uv pip install sherpa-onnx
+
+sherpa-models: $(MODELS:%=models/sherpa-%)
+
+models/sherpa-%:
+	mkdir -p models
+	wget -O - https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-$*.tar.bz2 | tar xjf - -C models
+	mv models/sherpa-onnx-whisper-$* $@
+
+.PHONY: install-sherpa sherpa-models

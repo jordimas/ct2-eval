@@ -37,3 +37,7 @@ The console shows progress only. Results go to `results/`:
 - `results.json`: hardware, software versions, settings and results.
 - `results.html`: one table per device and compute group (`int8`, `float`), engines side by side with WER, time and RTF.
 - Transcripts, one file per run.
+
+## sherpa-onnx (opt-in)
+
+Not part of the default run. `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (beam 5 is skipped).

@@ -106,19 +106,46 @@ def ct2(name, device, threads, compute):
     return lambda *a: timed(lambda: gen(*a))
 
 
-BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
+def sherpa(name, device, threads, compute):
+    """sherpa-onnx (ONNX Runtime, CPU). Greedy search only: beam is ignored, so only beam 1 is run."""
+    import sherpa_onnx
+    d = HERE / f"models/sherpa-{name}"
+    sfx = ".int8.onnx" if compute == "int8" else ".onnx"
+    cache = {}
+
+    def run(path, lang, beam):
+        if lang not in cache:
+            cache[lang] = sherpa_onnx.OfflineRecognizer.from_whisper(
+                encoder=str(d / f"{name}-encoder{sfx}"), decoder=str(d / f"{name}-decoder{sfx}"), tokens=str(d / f"{name}-tokens.txt"),
+                language=lang, task="transcribe", num_threads=threads, decoding_method="greedy_search")
+
+        def gen():
+            out = []
+            for c in chunks(path):
+                s = cache[lang].create_stream()
+                s.accept_waveform(16000, c)
+                cache[lang].decode_stream(s)
+                out.append(s.result.text.strip())
+            return " ".join(out)
+        return timed(gen)
+    return run
+
+
+BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt-in: --backends sherpa (see README)
 
 
 def base(b):
     return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
 # Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
-COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]},
+COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
            "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]}}
 
 
 def available(b, device):
     if device == "cpu":
         return True
+    if b == "sherpa":
+        return False  # CPU only here
     if b == "hf":
         import torch
         return torch.cuda.is_available()
@@ -177,7 +204,7 @@ def report():
                             "ctranslate2": sorted(set(prev_software.get("ctranslate2") or []) | ({version("ctranslate2")} if "ct2" in map(base, a.backends.split(",")) else set()))},
                "settings": vars(a), "results": [dict(zip(hdr, r)) for r in rows]},
               open(out_dir / "results.json", "w"), indent=2, default=str)
-    NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "ct2new": "CTranslate2 (new build)"}
+    NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
     for device in dict.fromkeys(r[0] for r in rows):
@@ -208,6 +235,8 @@ for device, compute, model, b in plan:
     wav0 = next(iter(data.values()))[0][0]
     run(wav0, "en", 1)  # warm-up
     for beam in beams:
+        if b == "sherpa" and beam != 1:
+            continue  # greedy only
         for cfg, utts in data.items():
             runs = [[run(w, LANG[cfg], beam) for w, _ in utts] for _ in range(a.runs)]
             med = statistics.median(sum(t for _, t in r) for r in runs)

@@ -2,7 +2,7 @@
 import json, sys
 from pathlib import Path
 
-NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "ct2new": "CTranslate2 (new)"}
+NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new)"}
 name = lambda e: f"CTranslate2 {e.split('@')[1]}" if "@" in e else NAMES[e]
 d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "results/results.json"))
 hw = d["hardware"]
