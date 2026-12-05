@@ -47,10 +47,32 @@ def sh(cmd):
         return ""
 
 
+def ram_gb():
+    try:
+        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
+    except (AttributeError, ValueError, OSError):  # Windows
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong)] + [(f"x{i}", ctypes.c_ulonglong) for i in range(5)]
+        ms = MS()
+        ms.l = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))
+        return round(ms.total / 2**30)
+
+
+def whisper_cli():
+    for d in ("whisper.cpp/build/bin", "whisper.cpp/build/bin/Release"):  # Release/: MSVC
+        for e in ("whisper-cli", "whisper-cli.exe"):
+            if (HERE / d / e).exists():
+                return HERE / d / e
+    return HERE / "whisper.cpp/build/bin/whisper-cli"
+
+
 def hardware():
     gpus = sh("nvidia-smi --query-gpu=name --format=csv,noheader") or sh("rocminfo | awk '/Marketing Name/{n=$0} /Device Type: *GPU/{print n}' | cut -d: -f2 | sort -u")
     return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip(), "cores": os.cpu_count(),
-            "ram_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30),
+            "ram_gb": ram_gb(),
             "gpu": [g.strip() for g in gpus.splitlines() if g.strip()], "os": platform.platform()}
 
 
@@ -61,7 +83,7 @@ def timed(f):
 
 def cpp(name, device, threads, compute):
     def run(path, lang, beam):
-        cmd = [HERE / "whisper.cpp/build/bin/whisper-cli", "-m", HERE / f"models/ggml-{name}{'-q8_0' if compute == 'int8' else ''}.bin", "-f", path,
+        cmd = [whisper_cli(), "-m", HERE / f"models/ggml-{name}{'-q8_0' if compute == 'int8' else ''}.bin", "-f", path,
                "-l", lang, "-bs", beam, "-t", threads, "-nt", "-nf"] + (["-ng"] if device == "cpu" else [])
         r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True)
         t = dict(re.findall(r"(load|total) time =\s*([\d.]+) ms", r.stderr))

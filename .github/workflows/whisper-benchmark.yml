@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022]
     permissions:
       contents: read
     env:
@@ -37,6 +37,7 @@ jobs:
       RUNS: ${{ inputs.runs }}
     defaults:
       run:
+        shell: bash
         working-directory: competitors/whisper
     steps:
       - uses: actions/checkout@v5
@@ -47,7 +48,9 @@ jobs:
       # a cached binary is never restored onto a different CPU.
       - name: Cache key
         id: cpu
-        run: echo "id=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo | md5sum | cut -c1-12)-$(uname -m)" >> "$GITHUB_OUTPUT"
+        run: |
+          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || echo "$PROCESSOR_IDENTIFIER")
+          echo "id=$(echo "$cpu" | md5sum | cut -c1-12)-$(uname -m)" >> "$GITHUB_OUTPUT"
 
       - name: Cache whisper.cpp build
         id: cache
@@ -56,6 +59,10 @@ jobs:
           path: competitors/whisper/whisper.cpp
           key: whisper-cpp-${{ hashFiles('competitors/whisper/Makefile') }}-${{ matrix.os }}-${{ steps.cpu.outputs.id }}
 
+      - name: Install make (Windows)
+        if: runner.os == 'Windows'
+        run: choco install make -y --no-progress
+
       - name: Build whisper.cpp
         if: steps.cache.outputs.cache-hit != 'true'
         run: make build-whisper-cpp BACKEND=cpu
@@ -63,8 +70,8 @@ jobs:
       - name: Show whisper.cpp build optimisation
         run: |
           grep -E 'GGML_NATIVE|CMAKE_BUILD_TYPE|GGML_CPU_ARM_ARCH' whisper.cpp/build/CMakeCache.txt || true
-          grep -m1 -E '^flags|^Features' /proc/cpuinfo | cut -c1-400
-          whisper.cpp/build/bin/whisper-cli --help 2>&1 | head -1 || true
+          grep -m1 -E '^flags|^Features' /proc/cpuinfo | cut -c1-400 || true
+          find whisper.cpp/build/bin -name 'whisper-cli*' | head -1
 
       - name: Fetch whisper.cpp models
         run: make whisper-cpp-models MODELS="${MODELS//,/ }"
@@ -88,7 +95,7 @@ jobs:
         if: always()
         run: |
           echo "### Runner: ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
-          python3 -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run python -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v6
         if: always()

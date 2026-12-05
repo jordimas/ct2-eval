@@ -1,6 +1,9 @@
 REF     ?= v1.9.5
 MODELS  ?= medium large-v3
 JOBS    ?= $(shell nproc)
+# MSVC (Windows) is multi-config: binaries land in build/bin/Release/*.exe
+BINDIR  := whisper.cpp/build/bin$(if $(filter Windows_NT,$(OS)),/Release)
+EXE     := $(if $(filter Windows_NT,$(OS)),.exe)
 CT2_VERSION ?= 4.9.1
 CT2_WHEEL   ?=
 
@@ -18,7 +21,7 @@ ENV_hip      = HIPCXX=$(shell hipconfig -l)/clang HIP_PATH=$(shell hipconfig -R)
 help:
 	@echo "targets: build-whisper-cpp  whisper-cpp-models  install-ct2  ct2-models  clean  (opt-in: install-sherpa  sherpa-models)"
 
-build-whisper-cpp: whisper.cpp/build/bin/whisper-cli
+build-whisper-cpp: $(BINDIR)/whisper-cli$(EXE)
 
 whisper-cpp-models: $(MODELS:%=models/ggml-%.bin) $(MODELS:%=models/ggml-%-q8_0.bin)
 
@@ -27,18 +30,18 @@ whisper.cpp:
 
 # GGML_NATIVE=ON: ggml compiles for the build machine's CPU (AVX2/AVX512 on x86, NEON/dotprod/i8mm/SVE on arm).
 # The result is only valid on that CPU, so CI keys its build cache on the CPU model.
-whisper.cpp/build/bin/whisper-cli: whisper.cpp
+$(BINDIR)/whisper-cli$(EXE): whisper.cpp
 	@echo "backend: $(BACKEND)"
 	$(ENV_$(BACKEND)) cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release $(FLAGS_$(BACKEND))
-	cmake --build whisper.cpp/build -j $(JOBS)
+	cmake --build whisper.cpp/build --config Release -j $(JOBS)
 
 $(MODELS:%=models/ggml-%.bin): models/ggml-%.bin:
 	mkdir -p models
-	wget -O $@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$*.bin
+	curl -fL -o $@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$*.bin
 
 # int8 variant of a ggml model (needs build-whisper-cpp first)
 $(MODELS:%=models/ggml-%-q8_0.bin): models/ggml-%-q8_0.bin: models/ggml-%.bin
-	whisper.cpp/build/bin/whisper-quantize $< $@ q8_0
+	$(BINDIR)/whisper-quantize$(EXE) $< $@ q8_0
 
 clean:
 	rm -rf whisper.cpp/build
@@ -68,7 +71,7 @@ sherpa-models: $(MODELS:%=models/sherpa-%)
 
 models/sherpa-%:
 	mkdir -p models
-	wget -O - https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-$*.tar.bz2 | tar xjf - -C models
+	curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-$*.tar.bz2 | tar xjf - -C models
 	mv models/sherpa-onnx-whisper-$* $@
 
 .PHONY: install-sherpa sherpa-models
