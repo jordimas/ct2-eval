@@ -251,11 +251,13 @@ def report():
             if keys and len(engines) > 1:
                 def best(i, n):
                     v = {e: round(sum(r[i] for r in rs if r[2] == e and (r[3], r[4]) in keys) / len(keys), n) for e in engines}
-                    return ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in engines if v[e] == min(v.values()))
-                win = f"<p class=win-line><b>Winner</b> (mean over {len(keys)} model/beam rows): fastest {best(8, 3)} RTF &middot; most accurate {best(9, 2)} % WER</p>"
+                    top = [e for e in engines if v[e] == min(v.values())]
+                    return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
+                win = (f"<div class=win-line><b>Winner</b> (mean over {len(keys)} model/beam rows)<ul><li>Fastest, mean RTF: {best(8, 3)}</li>"
+                       f"<li>Most accurate, mean WER %: {best(9, 2)}</li></ul></div>")
             sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
-    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}p.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}div.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs}</p>{sections}""")
 

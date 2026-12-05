@@ -16,8 +16,10 @@ def winners(rs):
     mean = lambda e, f: sum(r[f] for r in rs if r["backend"] == e and (r["model"], r["beam"]) in keys) / len(keys)
     def best(f, n):
         v = {e: round(mean(e, f), n) for e in engines}
-        return ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in engines if v[e] == min(v.values()))
-    return f"**Winner** (mean over {len(keys)} model/beam rows): ✅ fastest {best('rtf', 3)} RTF · ✅ most accurate {best('wer_pct', 2)} % WER\n"
+        top = [e for e in engines if v[e] == min(v.values())]
+        return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
+    return (f"\n**Winner** (mean over {len(keys)} model/beam rows)\n\n- ✅ Fastest, mean RTF: {best('rtf', 3)}\n"
+            f"- ✅ Most accurate, mean WER %: {best('wer_pct', 2)}\n")
 
 hw = d["hardware"]
 print(f"## Whisper benchmark\n\n{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}  \n"

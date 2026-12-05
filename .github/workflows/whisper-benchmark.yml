@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.9.1 and 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
+# Compares CTranslate2 4.3.1 and 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ on:
         type: string
 
 env:
-  CT2_VERSIONS: "4.9.1 4.9.2"
+  CT2_VERSIONS: "4.3.1 4.9.2"
 
 jobs:
   whisper-benchmark:
@@ -79,7 +79,7 @@ jobs:
       # Models are converted once; any of the tested versions can read them.
       - name: Install CTranslate2 and convert models
         run: |
-          make install-ct2 CT2_VERSION=4.9.1
+          make install-ct2 CT2_VERSION=4.9.2
           make ct2-models MODELS="${MODELS//,/ }"
 
       # One ephemeral environment per version. whisper.cpp runs in the first pass and is
