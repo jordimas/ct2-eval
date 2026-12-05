@@ -34,6 +34,8 @@ jobs:
       contents: read
     env:
       MODELS: ${{ inputs.models }}
+      # google/t5gemma-* are gated: the account owning this token must have accepted the license
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     defaults:
       run:
         shell: bash
