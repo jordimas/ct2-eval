@@ -1,6 +1,6 @@
 # Whisper benchmark
 
-Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 1 and 5, using the first ~2 minutes of the FLEURS test split (`en_us`, English only). Reports WER, average time over `--runs` runs with its standard deviation, and RTF.
+Compares whisper.cpp, HF transformers and CTranslate2 on `medium` and `large-v3`, beam 5 by default (`--beams 1,5` for more), using the first ~2 minutes of the FLEURS test split (`en_us`, English only). Reports WER, average time over `--runs` runs with its standard deviation, and RTF.
 
 ## Setup
 
@@ -40,4 +40,4 @@ The console shows progress only. Results go to `results/`:
 
 ## sherpa-onnx (opt-in)
 
-Not part of the default run. `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (beam 5 is skipped).
+Not part of the default run. `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (always reported as beam 1).

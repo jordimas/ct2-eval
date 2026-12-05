@@ -180,7 +180,7 @@ def available(b, device):
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
 ap.add_argument("--models", default="medium,large-v3")
-ap.add_argument("--beams", default="1,5")
+ap.add_argument("--beams", default="5", help="beam sizes, e.g. 1,5 (5 is the faster-whisper / openai-whisper default)")
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
 ap.add_argument("--langs", default="en_us")
 ap.add_argument("--seconds", type=int, default=120, help="max audio per language")
@@ -215,7 +215,7 @@ for b in a.backends.split(","):  # ct2@x.y.z must run in an environment with tha
 rows = [tuple(r.get(k, r.get("median_s") if k == "mean_s" else None) for k in hdr) for r in prev_json.get("results", [])]  # older files: median_s, no std_s
 done = {(r[0], r[1], r[3], r[2]) for r in rows}
 plan = [p for p in plan if p not in done]
-total = len(rows) + len(plan) * len(beams) * len(data)
+total = len(rows) + sum(1 if p[3] == 'sherpa' else len(beams) for p in plan) * len(data)
 
 def report():
     whisper_cpp = sh(f"git -C {HERE}/whisper.cpp describe --tags") if "cpp" in a.backends else prev_software.get("whisper.cpp")
@@ -245,9 +245,17 @@ def report():
                 for k, r in enumerate(grp):
                     std = "" if r[7] is None else format(r[7], ".2f")
                     body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}</tr>"
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>"
+            keys = [k for k in dict.fromkeys((r[3], r[4]) for r in rs) if all(any((r[2], r[3], r[4]) == (e, *k) for r in rs) for e in dict.fromkeys(r[2] for r in rs))]
+            engines = list(dict.fromkeys(r[2] for r in rs))
+            win = ""
+            if keys and len(engines) > 1:
+                def best(i, n):
+                    v = {e: round(sum(r[i] for r in rs if r[2] == e and (r[3], r[4]) in keys) / len(keys), n) for e in engines}
+                    return ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in engines if v[e] == min(v.values()))
+                win = f"<p class=win-line><b>Winner</b> (mean over {len(keys)} model/beam rows): fastest {best(8, 3)} RTF &middot; most accurate {best(9, 2)} % WER</p>"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
-    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}p.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs}</p>{sections}""")
 
@@ -256,10 +264,8 @@ for device, compute, model, b in plan:
     print(f"loading {b} {model} {compute} on {device}...", flush=True)
     run = BACKENDS[base(b)](model, device, a.threads, compute)
     wav0 = next(iter(data.values()))[0][0]
-    run(wav0, "en", 1)  # warm-up
-    for beam in beams:
-        if b == "sherpa" and beam != 1:
-            continue  # greedy only
+    run(wav0, "en", 1 if b == "sherpa" else beams[0])  # warm-up with the beam size that will be measured
+    for beam in [1] if b == "sherpa" else beams:  # sherpa-onnx: greedy only
         for cfg, utts in data.items():
             runs = [[run(w, LANG[cfg], beam) for w, _ in utts] for _ in range(a.runs)]
             totals = [sum(t for _, t in r) for r in runs]

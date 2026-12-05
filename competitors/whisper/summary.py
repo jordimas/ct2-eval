@@ -6,6 +6,19 @@ from pathlib import Path
 NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new)"}
 name = lambda e: f"CTranslate2 {e.split('@')[1]}" if "@" in e else NAMES[e]
 d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "results/results.json"))
+def winners(rs):
+    """One line: fastest (lowest mean RTF) and most accurate (lowest mean WER) engine over the model/beam rows every engine has."""
+    engines = list(dict.fromkeys(r["backend"] for r in rs))
+    keys = [k for k in dict.fromkeys((r["model"], r["beam"]) for r in rs)
+            if all(any((r["backend"], r["model"], r["beam"]) == (e, *k) for r in rs) for e in engines)]
+    if not keys or len(engines) < 2:
+        return ""
+    mean = lambda e, f: sum(r[f] for r in rs if r["backend"] == e and (r["model"], r["beam"]) in keys) / len(keys)
+    def best(f, n):
+        v = {e: round(mean(e, f), n) for e in engines}
+        return ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in engines if v[e] == min(v.values()))
+    return f"**Winner** (mean over {len(keys)} model/beam rows): ✅ fastest {best('rtf', 3)} RTF · ✅ most accurate {best('wer_pct', 2)} % WER\n"
+
 hw = d["hardware"]
 print(f"## Whisper benchmark\n\n{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}  \n"
       f"{json.dumps(d['software'])}\n")
@@ -23,4 +36,5 @@ for dev in dict.fromkeys(r["device"] for r in rows):
             f = lambda r, k, n: f"✅ {r[k]:.{n}f}" if round(r[k], 3) == best[k] else f"{r[k]:.{n}f}"
             for r in grp:
                 print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} |")
+        print(winners(rs))
         print()
