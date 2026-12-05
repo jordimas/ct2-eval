@@ -1,6 +1,6 @@
 REF     ?= v1.9.5
 MODELS  ?= medium large-v3
-JOBS    ?= $(shell nproc)
+JOBS    ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 # MSVC (Windows) is multi-config: binaries land in build/bin/Release/*.exe
 BINDIR  := whisper.cpp/build/bin$(if $(filter Windows_NT,$(OS)),/Release)
 EXE     := $(if $(filter Windows_NT,$(OS)),.exe)
@@ -10,7 +10,8 @@ CT2_WHEEL   ?=
 # BACKEND=cpu|cuda|hip|vulkan; auto-detected when not set.
 BACKEND ?= $(or $(and $(shell command -v nvcc),cuda),$(and $(shell command -v hipcc),hip),$(and $(shell command -v glslc),vulkan),cpu)
 
-FLAGS_cpu    = -DGGML_NATIVE=ON
+# Metal is off for CPU runs (CI macOS VMs have no GPU)
+FLAGS_cpu    = -DGGML_NATIVE=ON $(if $(filter Darwin,$(shell uname -s)),-DGGML_METAL=OFF)
 FLAGS_cuda   = -DGGML_CUDA=1
 FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
 FLAGS_vulkan = -DGGML_VULKAN=1

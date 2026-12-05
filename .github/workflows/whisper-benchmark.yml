@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, macos-14, macos-15-intel]
     permissions:
       contents: read
     env:
@@ -49,8 +49,8 @@ jobs:
       - name: Cache key
         id: cpu
         run: |
-          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || echo "$PROCESSOR_IDENTIFIER")
-          echo "id=$(echo "$cpu" | md5sum | cut -c1-12)-$(uname -m)" >> "$GITHUB_OUTPUT"
+          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || echo "$PROCESSOR_IDENTIFIER $(sysctl -n machdep.cpu.brand_string 2>/dev/null)")
+          echo "id=$(echo "$cpu" | cksum | cut -d' ' -f1)-$(uname -m)" >> "$GITHUB_OUTPUT"
 
       - name: Cache whisper.cpp build
         id: cache

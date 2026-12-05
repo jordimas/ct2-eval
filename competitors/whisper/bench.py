@@ -71,7 +71,7 @@ def whisper_cli():
 
 def hardware():
     gpus = sh("nvidia-smi --query-gpu=name --format=csv,noheader") or sh("rocminfo | awk '/Marketing Name/{n=$0} /Device Type: *GPU/{print n}' | cut -d: -f2 | sort -u")
-    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip(), "cores": os.cpu_count(),
+    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip() or sh("sysctl -n machdep.cpu.brand_string"), "cores": os.cpu_count(),
             "ram_gb": ram_gb(),
             "gpu": [g.strip() for g in gpus.splitlines() if g.strip()], "os": platform.platform()}
 
