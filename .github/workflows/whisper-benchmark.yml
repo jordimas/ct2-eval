@@ -82,12 +82,12 @@ jobs:
           make install-ct2 CT2_VERSION=4.9.2
           make ct2-models MODELS="${MODELS//,/ }"
 
-      # One ephemeral environment per version. whisper.cpp runs in the first pass and is
+      # One ephemeral environment per version (setuptools: ctranslate2 4.3.x imports pkg_resources). whisper.cpp runs in the first pass and is
       # skipped afterwards (bench.py resumes from results/).
       - name: Run benchmark
         run: |
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" bench.py --device cpu --backends "cpp,ct2@$v" \
+            uv run --with "ctranslate2==$v" --with "setuptools<81" bench.py --device cpu --backends "cpp,ct2@$v" \
               --models "$MODELS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 
