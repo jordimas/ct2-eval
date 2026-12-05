@@ -31,7 +31,7 @@ Each engine runs every compute type it supports (`--compute int8` to restrict):
 | cpu | fp16 weights, int8 (q8_0) | fp32, int8 (torch dynamic quantization) | fp32, int8 |
 | cuda | fp16, int8 (q8_0) | fp16 | fp16, int8 |
 
-Options: `--backends cpp,hf,ct2`, `--models`, `--beams`, `--langs`, `--seconds`, `--threads`, `--runs`.
+Options: `--backends cpp,hf,ct2` (`ct2@4.9.2` also checks the installed CTranslate2 version, to compare versions via `uv run --with ctranslate2==4.9.2 bench.py --backends ct2@4.9.2`), `--models`, `--beams`, `--langs`, `--seconds`, `--threads`, `--runs`.
 
 The console shows progress only. Results go to `results/`:
 - `results.json`: hardware, software versions, settings and results.

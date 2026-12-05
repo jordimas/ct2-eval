@@ -1,0 +1,73 @@
+name: whisper-benchmark
+
+# Compares CTranslate2 4.9.1 and 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
+# Results: job summary + results artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Whisper models, comma separated (tiny for a smoke test)
+        default: medium
+        type: string
+      seconds:
+        description: Max seconds of audio
+        default: "120"
+        type: string
+      runs:
+        description: Timed runs per configuration (median reported)
+        default: "3"
+        type: string
+
+env:
+  CT2_VERSIONS: "4.9.1 4.9.2"
+
+jobs:
+  whisper-benchmark:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      MODELS: ${{ inputs.models }}
+      SECONDS_OF_AUDIO: ${{ inputs.seconds }}
+      RUNS: ${{ inputs.runs }}
+    defaults:
+      run:
+        working-directory: competitors/whisper
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build whisper.cpp and fetch models
+        run: |
+          make build-whisper-cpp BACKEND=cpu MODELS="${MODELS//,/ }"
+          make whisper-cpp-models MODELS="${MODELS//,/ }"
+
+      # Models are converted once; any of the tested versions can read them.
+      - name: Install CTranslate2 and convert models
+        run: |
+          make install-ct2 CT2_VERSION=4.9.1
+          make ct2-models MODELS="${MODELS//,/ }"
+
+      # One ephemeral environment per version. whisper.cpp runs in the first pass and is
+      # skipped afterwards (bench.py resumes from results/).
+      - name: Run benchmark
+        run: |
+          for v in $CT2_VERSIONS; do
+            uv run --with "ctranslate2==$v" bench.py --device cpu --backends "cpp,ct2@$v" \
+              --models "$MODELS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
+          done
+
+      - name: Summary
+        if: always()
+        run: python3 -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: whisper-benchmark-report
+          path: |
+            competitors/whisper/results/results.html
+            competitors/whisper/results/results.json
+            competitors/whisper/bench.log
