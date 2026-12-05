@@ -1,5 +1,6 @@
 """Markdown summary of results/results.json for $GITHUB_STEP_SUMMARY: engines side by side per device and compute group."""
 import json, sys
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252; python -I ignores PYTHONUTF8
 from pathlib import Path
 
 NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new)"}

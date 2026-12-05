@@ -35,7 +35,6 @@ jobs:
       MODELS: ${{ inputs.models }}
       SECONDS_OF_AUDIO: ${{ inputs.seconds }}
       RUNS: ${{ inputs.runs }}
-      PYTHONUTF8: "1"  # Windows consoles default to cp1252
     defaults:
       run:
         shell: bash
