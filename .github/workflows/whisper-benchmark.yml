@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025]
     permissions:
       contents: read
     env:
