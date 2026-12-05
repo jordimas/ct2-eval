@@ -30,7 +30,8 @@ def sh(cmd):
 
 def hardware():
     gpus = sh("nvidia-smi --query-gpu=name --format=csv,noheader")
-    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip() or sh("sysctl -n machdep.cpu.brand_string"),
+    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip() or sh("lscpu | grep -m1 'Model name' | cut -d: -f2").strip()  # arm: no "model name" in /proc/cpuinfo
+            or sh("sysctl -n machdep.cpu.brand_string") or platform.machine(),
             "cores": os.cpu_count(), "gpu": [g.strip() for g in gpus.splitlines() if g.strip()], "os": platform.platform()}
 
 
