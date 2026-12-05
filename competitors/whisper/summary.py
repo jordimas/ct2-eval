@@ -7,19 +7,22 @@ NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "s
 name = lambda e: f"CTranslate2 {e.split('@')[1]}" if "@" in e else NAMES[e]
 d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "results/results.json"))
 def winners(rs):
-    """One line: fastest (lowest mean RTF) and most accurate (lowest mean WER) engine over the model/beam rows every engine has."""
-    engines = list(dict.fromkeys(r["backend"] for r in rs))
-    keys = [k for k in dict.fromkeys((r["model"], r["beam"]) for r in rs)
-            if all(any((r["backend"], r["model"], r["beam"]) == (e, *k) for r in rs) for e in engines)]
-    if not keys or len(engines) < 2:
-        return ""
-    mean = lambda e, f: sum(r[f] for r in rs if r["backend"] == e and (r["model"], r["beam"]) in keys) / len(keys)
-    def best(f, n):
-        v = {e: round(mean(e, f), n) for e in engines}
-        top = [e for e in engines if v[e] == min(v.values())]
-        return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
-    return (f"\n**Winner** (mean over {len(keys)} model/beam rows)\n\n- ✅ Fastest, mean RTF: {best('rtf', 3)}\n"
-            f"- ✅ Most accurate, mean WER %: {best('wer_pct', 2)}\n")
+    """Per beam size: fastest (lowest mean RTF) and most accurate (lowest mean WER) engine, over the models every engine at that beam has."""
+    out = []
+    for beam in dict.fromkeys(r["beam"] for r in rs):
+        rb = [r for r in rs if r["beam"] == beam]
+        engines = list(dict.fromkeys(r["backend"] for r in rb))
+        models = [m for m in dict.fromkeys(r["model"] for r in rb) if all(any((r["backend"], r["model"]) == (e, m) for r in rb) for e in engines)]
+        if len(engines) < 2 or not models:
+            continue
+
+        def best(f, n):
+            v = {e: round(sum(r[f] for r in rb if r["backend"] == e and r["model"] in models) / len(models), n) for e in engines}
+            top = [e for e in engines if v[e] == min(v.values())]
+            return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
+        out.append(f"- **Beam {beam}** (mean over {', '.join(models)})\n  - ✅ Fastest, mean RTF: {best('rtf', 3)}\n  - ✅ Most accurate, mean WER %: {best('wer_pct', 2)}")
+    return ("\n**Winner**\n\n" + "\n".join(out) + "\n") if out else ""
+
 
 hw = d["hardware"]
 print(f"## Whisper benchmark\n\n{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}  \n"

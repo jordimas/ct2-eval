@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
+# Compares CTranslate2 4.9.2 (PyPI) against whisper.cpp and sherpa-onnx (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -12,6 +12,10 @@ on:
       seconds:
         description: Max seconds of audio
         default: "120"
+        type: string
+      beams:
+        description: Beam sizes, e.g. "5" or "1,5". sherpa-onnx is greedy-only and always reported as beam 1.
+        default: "5"
         type: string
       runs:
         description: Timed runs per configuration (average and std reported)
@@ -35,6 +39,7 @@ jobs:
       MODELS: ${{ inputs.models }}
       SECONDS_OF_AUDIO: ${{ inputs.seconds }}
       RUNS: ${{ inputs.runs }}
+      BEAMS: ${{ inputs.beams }}
     defaults:
       run:
         shell: bash
@@ -76,6 +81,9 @@ jobs:
       - name: Fetch whisper.cpp models
         run: make whisper-cpp-models MODELS="${MODELS//,/ }"
 
+      - name: Fetch sherpa-onnx models
+        run: make sherpa-models MODELS="${MODELS//,/ }"
+
       # Models are converted once; any of the tested versions can read them.
       - name: Install CTranslate2 and convert models
         run: |
@@ -87,8 +95,8 @@ jobs:
       - name: Run benchmark
         run: |
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" bench.py --device cpu --backends "cpp,ct2@$v" \
-              --models "$MODELS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
+            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device cpu --backends "cpp,sherpa,ct2@$v" \
+              --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 
       - name: Summary

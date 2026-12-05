@@ -245,16 +245,20 @@ def report():
                 for k, r in enumerate(grp):
                     std = "" if r[7] is None else format(r[7], ".2f")
                     body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}</tr>"
-            keys = [k for k in dict.fromkeys((r[3], r[4]) for r in rs) if all(any((r[2], r[3], r[4]) == (e, *k) for r in rs) for e in dict.fromkeys(r[2] for r in rs))]
-            engines = list(dict.fromkeys(r[2] for r in rs))
-            win = ""
-            if keys and len(engines) > 1:
+            win = []
+            for beam in dict.fromkeys(r[4] for r in rs):
+                rb = [r for r in rs if r[4] == beam]
+                engines = list(dict.fromkeys(r[2] for r in rb))
+                models = [m for m in dict.fromkeys(r[3] for r in rb) if all(any((r[2], r[3]) == (e, m) for r in rb) for e in engines)]
+                if len(engines) < 2 or not models:
+                    continue
+
                 def best(i, n):
-                    v = {e: round(sum(r[i] for r in rs if r[2] == e and (r[3], r[4]) in keys) / len(keys), n) for e in engines}
+                    v = {e: round(sum(r[i] for r in rb if r[2] == e and r[3] in models) / len(models), n) for e in engines}
                     top = [e for e in engines if v[e] == min(v.values())]
                     return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
-                win = (f"<div class=win-line><b>Winner</b> (mean over {len(keys)} model/beam rows)<ul><li>Fastest, mean RTF: {best(8, 3)}</li>"
-                       f"<li>Most accurate, mean WER %: {best(9, 2)}</li></ul></div>")
+                win.append(f"<li><b>Beam {beam}</b> (mean over {', '.join(models)})<ul><li>Fastest, mean RTF: {best(8, 3)}</li><li>Most accurate, mean WER %: {best(9, 2)}</li></ul></li>")
+            win = f"<div class=win-line><b>Winner</b><ul>{''.join(win)}</ul></div>" if win else ""
             sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}div.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>

@@ -40,4 +40,4 @@ The console shows progress only. Results go to `results/`:
 
 ## sherpa-onnx (opt-in)
 
-Not part of the default run. `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (always reported as beam 1).
+Not part of the default local run (the CI workflow does include it). `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (always reported as beam 1).
