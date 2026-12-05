@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.3.1 and 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
+# Compares CTranslate2 4.9.2 (PyPI) against whisper.cpp (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ on:
         type: string
 
 env:
-  CT2_VERSIONS: "4.3.1 4.9.2"
+  CT2_VERSIONS: "4.9.2"
 
 jobs:
   whisper-benchmark:
