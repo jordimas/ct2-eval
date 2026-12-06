@@ -201,7 +201,14 @@ plan = []
 for d in ["cpu", "cuda"] if a.device == "all" else [a.device]:
     for b in a.backends.split(","):
         if available(base(b), d):
-            plan += [(d, c, m, b) for c in COMPUTE[d][base(b)] if a.compute in ("all", c) for m in a.models.split(",")]
+            for c in COMPUTE[d][base(b)]:
+                for m in a.models.split(","):
+                    if a.compute not in ("all", c):
+                        continue
+                    if base(b) == "sherpa" and not (HERE / f"models/sherpa-{m}/{m}-encoder{'.int8' if c == 'int8' else ''}.onnx").exists():
+                        print(f"skipping sherpa {m} {c}: model file not found")  # e.g. large-v3 ships int8 only
+                        continue
+                    plan.append((d, c, m, b))
         else:
             print(f"skipping {b} on {d}: not available")
 hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct"]
