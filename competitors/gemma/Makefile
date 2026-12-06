@@ -1,7 +1,10 @@
 REF         ?= b13024
-MODEL       ?= gemma-3-270m
-HF_ID       ?= unsloth/gemma-3-270m
-HF_REV      ?= edcf1fe394ee1168e7c5538afd104cfb1f7947e6
+# Models to convert (space separated); HF_ID_<name> / HF_REV_<name> give the pinned Hugging Face source of each.
+MODELS      ?= gemma-3-270m gemma-3-1b-it
+HF_ID_gemma-3-270m  = unsloth/gemma-3-270m
+HF_REV_gemma-3-270m = edcf1fe394ee1168e7c5538afd104cfb1f7947e6
+HF_ID_gemma-3-1b-it  = jordimas/gemma-3-1b-it
+HF_REV_gemma-3-1b-it = dcc83ea841ab6100d6b47a070329e1ba4cf78752
 JOBS        ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 # MSVC (Windows) is multi-config: binaries land in build/bin/Release/*.exe
 BINDIR      := llama.cpp/build/bin$(if $(filter Windows_NT,$(OS)),/Release)
@@ -35,15 +38,15 @@ $(BINDIR)/llama-completion$(EXE): llama.cpp
 	cmake --build llama.cpp/build --config Release -j $(JOBS) --target llama-completion llama-quantize
 
 # GGUF models: f16 weights and int8 (q8_0). Needs build-llama-cpp first.
-llama-cpp-models: models/$(MODEL)-q8_0.gguf
+llama-cpp-models: $(MODELS:%=models/%-q8_0.gguf)
 
-models/$(MODEL)-f16.gguf: llama.cpp
+models/%-f16.gguf: llama.cpp
 	mkdir -p models
 	PYTHONPATH=llama.cpp/gguf-py uv run python llama.cpp/convert_hf_to_gguf.py \
-	  "$$(uv run python -c "from huggingface_hub import snapshot_download as s; print(s('$(HF_ID)', revision='$(HF_REV)'))")" \
+	  "$$(uv run python -c "from huggingface_hub import snapshot_download as s; print(s('$(HF_ID_$*)', revision='$(HF_REV_$*)'))")" \
 	  --outfile $@ --outtype f16
 
-models/$(MODEL)-q8_0.gguf: models/$(MODEL)-f16.gguf
+models/%-q8_0.gguf: models/%-f16.gguf
 	$(BINDIR)/llama-quantize$(EXE) $< $@ q8_0
 
 # CTranslate2 from PyPI (CT2_VERSION) or from a local wheel: make install-ct2 CT2_WHEEL=path/to/ctranslate2-*.whl
@@ -52,9 +55,10 @@ install-ct2:
 	uv pip install --reinstall-package ctranslate2 $(or $(CT2_WHEEL),ctranslate2==$(CT2_VERSION))
 
 # CTranslate2 model (float32 weights, as in the CTranslate2 release gate). The HF model is downloaded on first use.
-ct2-models: models/ct2-$(MODEL)
+ct2-models: $(MODELS:%=models/ct2-%)
 
-models/ct2-$(MODEL):
-	uv run ct2-transformers-converter --model $(HF_ID) --revision $(HF_REV) --output_dir $@ --quantization float32
+models/ct2-%:
+	uv run ct2-transformers-converter --model $(HF_ID_$*) --revision $(HF_REV_$*) --output_dir $@ --quantization float32
 
+.SECONDARY:  # keep the intermediate f16 GGUFs
 .PHONY: help build-llama-cpp llama-cpp-models install-ct2 ct2-models

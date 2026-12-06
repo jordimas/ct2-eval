@@ -4,7 +4,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 # Same model, dataset and prompt as the CTranslate2 release gate (gemma_generation)
-MODEL = {"gemma-3-270m": ("unsloth/gemma-3-270m", "edcf1fe394ee1168e7c5538afd104cfb1f7947e6")}  # ungated mirror of google/gemma-3-270m
+MODEL = {"gemma-3-270m": ("unsloth/gemma-3-270m", "edcf1fe394ee1168e7c5538afd104cfb1f7947e6"),  # ungated mirror of google/gemma-3-270m
+         "gemma-3-1b-it": ("jordimas/gemma-3-1b-it", "dcc83ea841ab6100d6b47a070329e1ba4cf78752")}
 SQUAD_REVISION = "7b6d24c440a36b6815f21b70d25016731768db1f"
 PROMPT = "Context: {context} Question: {question} Answer:"
 MAX_CTX = 400  # context tokens kept, so "Question: ... Answer:" is never cut
@@ -190,7 +191,7 @@ def available(b, device):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
-ap.add_argument("--models", default="gemma-3-270m")
+ap.add_argument("--models", default="gemma-3-270m,gemma-3-1b-it")
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
 ap.add_argument("--prompts", type=int, default=20, help="SQuAD prompts")
 ap.add_argument("--max-new", type=int, default=64, help="max generated tokens per prompt")
