@@ -40,7 +40,7 @@ jobs:
       SECONDS_OF_AUDIO: ${{ inputs.seconds }}
       RUNS: ${{ inputs.runs }}
       BEAMS: ${{ inputs.beams }}
-      DEVICE: ${{ runner.os == 'macOS' && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
+      DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
     defaults:
       run:
         shell: bash
