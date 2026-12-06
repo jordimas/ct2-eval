@@ -131,6 +131,9 @@ def hf(name, device, threads, compute):
     p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
     m = T.WhisperForConditionalGeneration.from_pretrained(f"openai/whisper-{name}", torch_dtype=dtype).to(device).eval()
     if compute == "int8":
+        q = torch.backends.quantized  # macOS arm builds default to engine "none": pick qnnpack/fbgemm explicitly
+        if q.engine == "none":
+            q.engine = next((e for e in ("qnnpack", "fbgemm", "onednn") if e in q.supported_engines), "none")
         m = torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
 
     def gen(path, lang, beam):
