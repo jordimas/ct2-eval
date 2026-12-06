@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, macos-15]
     permissions:
       contents: read
     env:
@@ -42,6 +42,8 @@ jobs:
       BEAMS: ${{ inputs.beams }}
       RUNS: ${{ inputs.runs }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      PYTHONUTF8: "1"  # Windows defaults to cp1252 and fails on non-ASCII output (e.g. Turkish dotless i)
+      DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
     defaults:
       run:
         shell: bash
@@ -65,7 +67,7 @@ jobs:
       - name: Run benchmark
         run: |
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" bench.py --device cpu --backends "hf,ct2@$v" \
+            uv run --with "ctranslate2==$v" --with "setuptools<81" bench.py --device "$DEVICE" --backends "hf,ct2@$v" \
               --models "$MODELS" --beams "$BEAMS" --segments "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 

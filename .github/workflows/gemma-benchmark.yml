@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15]
     permissions:
       contents: read
     defaults:
@@ -62,8 +62,9 @@ jobs:
         env:
           PROMPTS: ${{ inputs.prompts }}
           RUNS: ${{ inputs.runs }}
+          DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps
         run: |
-          uv run bench.py --device cpu --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee bench.log
+          uv run bench.py --device "$DEVICE" --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee bench.log
 
       - name: Summary
         if: always()

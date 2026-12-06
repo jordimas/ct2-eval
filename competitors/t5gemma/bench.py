@@ -121,12 +121,17 @@ def base(b):
     return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
 
 
-COMPUTE = {"cpu": {"hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]}, "cuda": {"hf": ["fp16"], "ct2": ["fp16", "int8"]}}
+COMPUTE = {"cpu": {"hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]}, "cuda": {"hf": ["fp16"], "ct2": ["fp16", "int8"]}, "mps": {"hf": ["fp16"]}}  # mps: Apple GPU, PyTorch only
 
 
 def available(b, device):
     if device == "cpu":
         return True
+    if device == "mps":
+        if b != "hf":
+            return False  # no MPS backend in CTranslate2; llama.cpp here is built without Metal
+        import torch
+        return torch.backends.mps.is_available()
     if b == "hf":
         import torch
         return torch.cuda.is_available()
@@ -143,7 +148,7 @@ ap.add_argument("--langs", default="es_MX")
 ap.add_argument("--segments", type=int, default=100, help="max segments per language")
 ap.add_argument("--max-len", type=int, default=256, help="max generated tokens per segment")
 ap.add_argument("--batch", type=int, default=1)
-ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda"], help="all = every device available")
+ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")
 ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
 ap.add_argument("--runs", type=int, default=3)
 a = ap.parse_args()
@@ -155,7 +160,7 @@ out_dir = HERE / "results"
 out_dir.mkdir(exist_ok=True)
 beams = list(map(int, a.beams.split(",")))
 plan = []
-for device in ("cpu", "cuda") if a.device == "all" else (a.device,):
+for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
     for b in a.backends.split(","):
         if not available(base(b), device):
             continue
@@ -212,7 +217,7 @@ for device, compute, model, b in plan:
             avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
             hyp = [h.strip() for h in runs[0][0][0]]
             bleu = sacrebleu.corpus_bleu(hyp, [[r for _, r in segs]], tokenize="13a").score
-            (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(h.replace("\n", " ") for h in hyp) + "\n")
+            (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(h.replace("\n", " ") for h in hyp) + "\n", encoding="utf-8")
             rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
             rows.append((device, compute, b, model, beam, cfg, avg, std, runs[0][0][1] / avg, bleu, rss, rss_std))
             print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {avg:.2f}±{std:.2f}s {rows[-1][8]:.1f} tok/s BLEU {bleu:.2f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)

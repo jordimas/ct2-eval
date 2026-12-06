@@ -41,6 +41,7 @@ jobs:
       RUNS: ${{ inputs.runs }}
       BEAMS: ${{ inputs.beams }}
       DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
+      PYTHONUTF8: "1"  # Windows defaults to cp1252 and fails on non-ASCII output (e.g. Turkish dotless i)
     defaults:
       run:
         shell: bash
