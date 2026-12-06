@@ -1,0 +1,81 @@
+name: gemma-benchmark
+
+# Compares llama.cpp, HF transformers and CTranslate2 4.9.2 on Gemma 3 270M generation (tokens/s, SQuAD F1).
+# Results: job summary + results artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      prompts:
+        description: SQuAD prompts
+        default: "20"
+        type: string
+      runs:
+        description: Timed runs per configuration (average and std reported)
+        default: "3"
+        type: string
+
+jobs:
+  gemma-benchmark:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: competitors/gemma
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # llama.cpp is built with -march=native (GGML_NATIVE), so the key includes the CPU model:
+      # a cached binary is never restored onto a different CPU.
+      - name: Cache key
+        id: cpu
+        run: |
+          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || uname -m)
+          echo "id=$(echo "$cpu" | cksum | cut -d' ' -f1)-$(uname -m)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache llama.cpp build
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: competitors/gemma/llama.cpp
+          key: llama-cpp-${{ hashFiles('competitors/gemma/Makefile') }}-${{ matrix.os }}-${{ steps.cpu.outputs.id }}
+
+      - name: Build llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: make build-llama-cpp BACKEND=cpu
+
+      - name: Convert models
+        run: |
+          make llama-cpp-models
+          make install-ct2 CT2_VERSION=4.9.2
+          make ct2-models
+
+      - name: Run benchmark
+        env:
+          PROMPTS: ${{ inputs.prompts }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          uv run bench.py --device cpu --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee bench.log
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### Runner: ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
+          uv run python -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: gemma-benchmark-report-${{ matrix.os }}
+          path: |
+            competitors/gemma/results/results.html
+            competitors/gemma/results/results.json
+            competitors/gemma/bench.log

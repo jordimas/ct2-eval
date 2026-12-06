@@ -20,7 +20,7 @@ def winners(rs):
             v = {e: round(sum(r[f] for r in rb if r["backend"] == e and r["model"] in models) / len(models), n) for e in engines}
             top = [e for e in engines if v[e] == min(v.values())]
             return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
-        out.append(f"- **Beam {beam}** (mean over {', '.join(models)})\n  - ✅ Fastest, mean RTF: {best('rtf', 3)}\n  - ✅ Most accurate, mean WER %: {best('wer_pct', 2)}")
+        out.append(f"- **Beam {beam}** (mean over {', '.join(models)})\n  - 🟩 Fastest, mean RTF: {best('rtf', 3)}\n  - 🟩 Most accurate, mean WER %: {best('wer_pct', 2)}")
     return ("\n**Winner**\n\n" + "\n".join(out) + "\n") if out else ""
 
 
@@ -38,7 +38,7 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         for m, b, l in dict.fromkeys((r["model"], r["beam"], r["lang"]) for r in rs):
             grp = [r for r in rs if (r["model"], r["beam"], r["lang"]) == (m, b, l)]
             best = {k: min(round(r[k], 3) for r in grp) for k in ("wer_pct", "mean_s", "rtf")}
-            f = lambda r, k, n: f"✅ {r[k]:.{n}f}" if round(r[k], 3) == best[k] else f"{r[k]:.{n}f}"
+            f = lambda r, k, n: f"🟩 {r[k]:.{n}f}" if round(r[k], 3) == best[k] else f"{r[k]:.{n}f}"
             for r in grp:
                 print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} |")
         print(winners(rs))

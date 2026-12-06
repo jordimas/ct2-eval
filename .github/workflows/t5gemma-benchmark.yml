@@ -1,7 +1,8 @@
 name: t5gemma-benchmark
 
-# Compares HF transformers and CTranslate2 4.9.2 on T5Gemma en->es translation (BLEU, time, tokens/s).
-# Results: job summary + results artifact.
+# Compares HF transformers and CTranslate2 on T5Gemma (English -> Spanish, WMT24++): BLEU, time, tokens/s.
+# Results: job summary + results artifact. google/t5gemma-* models are gated on Hugging Face:
+# accept the license once and add a read-only token as the HF_TOKEN repository secret.
 on:
   workflow_dispatch:
     inputs:
@@ -10,31 +11,36 @@ on:
         default: t5gemma-b-b-prefixlm-it
         type: string
       segments:
-        description: Max segments to translate
-        default: "30"
+        description: Max segments translated
+        default: "100"
         type: string
       beams:
-        description: Beam sizes, e.g. "1,4"
+        description: Beam sizes, e.g. "1" or "1,4"
         default: "1"
         type: string
       runs:
         description: Timed runs per configuration (average and std reported)
-        default: "2"
+        default: "3"
         type: string
+
+env:
+  CT2_VERSIONS: "4.9.2"
 
 jobs:
   t5gemma-benchmark:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025]
     permissions:
       contents: read
     env:
       MODELS: ${{ inputs.models }}
-      # google/t5gemma-* are gated: the account owning this token must have accepted the license
+      SEGMENTS: ${{ inputs.segments }}
+      BEAMS: ${{ inputs.beams }}
+      RUNS: ${{ inputs.runs }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
     defaults:
       run:
@@ -45,14 +51,23 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
+      - name: Install make (Windows)
+        if: runner.os == 'Windows'
+        run: choco install make -y --no-progress
+
       - name: Install CTranslate2 and convert models
         run: |
           make install-ct2 CT2_VERSION=4.9.2
           make ct2-models MODELS="${MODELS//,/ }"
 
+      # One ephemeral environment per CTranslate2 version. bench.py does not resume, so with
+      # several versions each pass would overwrite results/: keep CT2_VERSIONS to one version.
       - name: Run benchmark
         run: |
-          uv run bench.py --device cpu --models "$MODELS" --beams "${{ inputs.beams }}" --segments "${{ inputs.segments }}" --runs "${{ inputs.runs }}" 2>&1 | tee bench.log
+          for v in $CT2_VERSIONS; do
+            uv run --with "ctranslate2==$v" --with "setuptools<81" bench.py --device cpu --backends "hf,ct2@$v" \
+              --models "$MODELS" --beams "$BEAMS" --segments "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
+          done
 
       - name: Summary
         if: always()

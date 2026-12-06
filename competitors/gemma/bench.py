@@ -1,0 +1,230 @@
+import argparse, collections, datetime, gc, html, json, os, platform, re, statistics, string, subprocess, time
+from importlib.metadata import version
+from pathlib import Path
+
+HERE = Path(__file__).parent
+# Same model, dataset and prompt as the CTranslate2 release gate (gemma_generation)
+MODEL = {"gemma-3-270m": ("unsloth/gemma-3-270m", "edcf1fe394ee1168e7c5538afd104cfb1f7947e6")}  # ungated mirror of google/gemma-3-270m
+SQUAD_REVISION = "7b6d24c440a36b6815f21b70d25016731768db1f"
+PROMPT = "Context: {context} Question: {question} Answer:"
+MAX_CTX = 400  # context tokens kept, so "Question: ... Answer:" is never cut
+
+
+def squad(n, tok):
+    """First `n` shuffled (seed 42) SQuAD validation prompts as (prompt, [gold answers])."""
+    from datasets import load_dataset
+    s = load_dataset("rajpurkar/squad", split="validation", revision=SQUAD_REVISION).shuffle(seed=42)[:n]
+    out = []
+    for c, q, a in zip(s["context"], s["question"], s["answers"]):
+        c = tok.decode(tok.encode(c, add_special_tokens=False)[:MAX_CTX])
+        out.append((PROMPT.format(context=c, question=q), a["text"]))
+    return out
+
+
+def norm(s):
+    s = "".join(ch for ch in s.lower() if ch not in string.punctuation)
+    return " ".join(w for w in s.split() if w not in ("a", "an", "the"))
+
+
+def f1(pred, golds):
+    """SQuAD token F1 of the first line of the generation, best over the gold answers."""
+    p = norm(pred.strip().split("\n")[0]).split()
+    best = 0.0
+    for g in golds:
+        g = norm(g).split()
+        c = sum((collections.Counter(p) & collections.Counter(g)).values())
+        if c:
+            pr, rc = c / len(p), c / len(g)
+            best = max(best, 2 * pr * rc / (pr + rc))
+    return best
+
+
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+def hardware():
+    gpus = sh("nvidia-smi --query-gpu=name --format=csv,noheader")
+    return {"cpu": sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2").strip() or sh("lscpu | grep -m1 'Model name' | cut -d: -f2").strip()  # arm: no "model name" in /proc/cpuinfo
+            or sh("sysctl -n machdep.cpu.brand_string") or platform.machine(),
+            "cores": os.cpu_count(), "gpu": [g.strip() for g in gpus.splitlines() if g.strip()], "os": platform.platform()}
+
+
+def timed(f):
+    t = time.perf_counter()
+    return f(), time.perf_counter() - t
+
+
+def llama_completion():
+    for d in ("llama.cpp/build/bin", "llama.cpp/build/bin/Release"):  # Release/: MSVC
+        for e in ("llama-completion", "llama-completion.exe"):
+            if (HERE / d / e).exists():
+                return HERE / d / e
+    return HERE / "llama.cpp/build/bin/llama-cli"
+
+
+# Each engine returns run(prompts, max_new) -> ([generated text], generated tokens, seconds)
+def hf(name, device, threads, compute):
+    import torch, transformers as T
+    torch.set_num_threads(threads)
+    hf_id, rev = MODEL[name]
+    dtype = torch.float16 if compute == "fp16" else torch.float32
+    tok = T.AutoTokenizer.from_pretrained(hf_id, revision=rev)
+    m = T.AutoModelForCausalLM.from_pretrained(hf_id, revision=rev, dtype=dtype).to(device).eval()
+    if compute == "int8":
+        m = torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
+
+    def gen(prompts, max_new):
+        out, ntok = [], 0
+        for p in prompts:
+            x = tok(p, return_tensors="pt").to(device)
+            with torch.no_grad():
+                ids = m.generate(**x, do_sample=False, num_beams=1, max_new_tokens=max_new, max_length=None)[0, x.input_ids.shape[1]:]
+            ntok += len(ids)
+            out.append(tok.decode(ids, skip_special_tokens=True))
+        return out, ntok
+    return lambda *a: (lambda r, t: (*r, t))(*timed(lambda: gen(*a)))
+
+
+def ct2(name, device, threads, compute):
+    import ctranslate2, transformers as T
+    hf_id, rev = MODEL[name]
+    tok = T.AutoTokenizer.from_pretrained(hf_id, revision=rev)
+    g = ctranslate2.Generator(str(HERE / f"models/ct2-{name}"), device=device, intra_threads=threads,
+                              compute_type={"fp32": "float32", "fp16": "float16", "int8": "int8"}[compute])
+
+    def gen(prompts, max_new):
+        src = [tok.convert_ids_to_tokens(tok.encode(p)) for p in prompts]
+        res = g.generate_batch(src, max_length=max_new, sampling_topk=1, beam_size=1, include_prompt_in_result=False, max_batch_size=1)
+        return [tok.decode(r.sequences_ids[0], skip_special_tokens=True) for r in res], sum(len(r.sequences_ids[0]) for r in res)
+    return lambda *a: (lambda r, t: (*r, t))(*timed(lambda: gen(*a)))
+
+
+def cpp(name, device, threads, compute):
+    model = HERE / f"models/{name}-{'q8_0' if compute == 'int8' else 'f16'}.gguf"
+
+    def gen(prompts, max_new):
+        out, ntok, secs = [], 0, 0.0
+        for p in prompts:
+            cmd = [llama_completion(), "-m", model, "-p", p, "-n", max_new, "--temp", "0", "-t", threads, "-c", 2048,
+                   "-no-cnv", "--no-display-prompt", "--no-warmup", "--perf"] + (["-ngl", "0"] if device == "cpu" else [])
+            r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL,
+                               env={**os.environ, "LC_ALL": "C"})  # C locale: "." decimal separator in the timings
+            ms = {k: float(v) for k, v in re.findall(r"\b(prompt eval|eval) time =\s*([\d.]+) ms", r.stderr)}
+            runs = int(re.search(r"\beval time =\s*[\d.]+ ms /\s*(\d+) runs", r.stderr).group(1))
+            out.append(r.stdout.removesuffix(" [end of text]"))
+            ntok += runs + 1  # `runs` counts the decoded tokens after the first one
+            secs += (ms["prompt eval"] + ms["eval"]) / 1000  # exclude model load
+        return out, ntok, secs
+    return gen
+
+
+BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
+
+
+def base(b):
+    return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
+
+
+# cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only
+COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]},
+           "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]}}
+
+
+def available(b, device):
+    if device == "cpu":
+        return True
+    if b == "hf":
+        import torch
+        return torch.cuda.is_available()
+    if b == "ct2":
+        import ctranslate2
+        return ctranslate2.get_cuda_device_count() > 0
+    return any(list(HERE.glob(f"llama.cpp/build/**/libggml-{g}*")) for g in ("cuda", "hip", "vulkan"))  # cpp: built with a GPU backend
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--backends", default="cpp,hf,ct2")
+ap.add_argument("--models", default="gemma-3-270m")
+ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
+ap.add_argument("--prompts", type=int, default=20, help="SQuAD prompts")
+ap.add_argument("--max-new", type=int, default=64, help="max generated tokens per prompt")
+ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda"], help="all = every device available")
+ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
+ap.add_argument("--runs", type=int, default=3)
+a = ap.parse_args()
+
+out_dir = HERE / "results"
+out_dir.mkdir(exist_ok=True)
+plan = []
+for device in ("cpu", "cuda") if a.device == "all" else (a.device,):
+    for b in a.backends.split(","):
+        if not available(base(b), device):
+            continue
+        for compute in COMPUTE[device][base(b)]:
+            if a.compute in ("all", compute):
+                plan += [(device, compute, model, b) for model in a.models.split(",")]
+hw = hardware()
+rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1)
+
+
+def report():
+    vers = {"transformers": version("transformers"), "torch": version("torch"), "llama.cpp": sh(f"{llama_completion()} --version 2>&1 | grep -m1 -i version") or "unknown"}
+    try:
+        vers["ctranslate2"] = version("ctranslate2")
+    except Exception:
+        pass
+    (out_dir / "results.json").write_text(json.dumps({
+        "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
+        "settings": {"threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
+        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1"], "rows": rows}, indent=1))
+    name = lambda e: e.replace("ct2", "CTranslate2").replace("hf", "HF transformers").replace("cpp", "llama.cpp")
+    sections = ""
+    for device in dict.fromkeys(r[0] for r in rows):
+        for group in ("int8", "float"):
+            rs = [r for r in rows if r[0] == device and (r[1] == "int8") == (group == "int8")]
+            if not rs:
+                continue
+            body = ""
+            for m in dict.fromkeys(r[3] for r in rs):
+                grp = [r for r in rs if r[3] == m]
+                best = {4: min(round(r[4], 2) for r in grp), 6: max(round(r[6], 1) for r in grp), 7: max(round(r[7], 1) for r in grp)}
+                td = lambda r, i, n: f"<td class=win>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
+                for k, r in enumerate(grp):
+                    head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
+                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}</tr>"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th></tr>{body}</table>"
+    (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
+    <h1>Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
+    threads={a.threads} runs={a.runs} prompts={a.prompts} max new tokens={a.max_new}</p>{sections}""")
+
+
+import transformers
+data = {}
+for model in a.models.split(","):
+    hf_id, rev = MODEL[model]
+    data[model] = squad(a.prompts, transformers.AutoTokenizer.from_pretrained(hf_id, revision=rev))
+total = len(plan)
+for device, compute, model, b in plan:
+    print(f"loading {b} {model} {compute} on {device}...", flush=True)
+    run = BACKENDS[base(b)](model, device, a.threads, compute)
+    prompts = [p for p, _ in data[model]]
+    run(prompts[:2], a.max_new)  # warm-up
+    runs = [run(prompts, a.max_new) for _ in range(a.runs)]
+    times = [t for _, _, t in runs]
+    avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
+    texts, ntok, _ = runs[0]
+    score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model]))
+    (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n")
+    rows.append((device, compute, b, model, avg, std, ntok / avg, score))
+    print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f}", flush=True)
+    del run
+    gc.collect()
+    report()
+
+report()
+print("\nwrote", out_dir / "results.json", out_dir / "results.html")
