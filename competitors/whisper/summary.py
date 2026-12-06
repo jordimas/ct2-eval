@@ -34,12 +34,14 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         if not rs:
             continue
         print(f"### {dev} / {group}\n")
-        print("| model | beam | engine | compute | WER % | avg time s | std s | RTF |\n|---|---|---|---|--:|--:|--:|--:|")
+        print("| model | beam | engine | compute | WER % | avg time s | std s | RTF | RSS MB | RSS std MB |\n|---|---|---|---|--:|--:|--:|--:|--:|--:|")
         for m, b, l in dict.fromkeys((r["model"], r["beam"], r["lang"]) for r in rs):
             grp = [r for r in rs if (r["model"], r["beam"], r["lang"]) == (m, b, l)]
             best = {k: min(round(r[k], 3) for r in grp) for k in ("wer_pct", "mean_s", "rtf")}
             f = lambda r, k, n: f"🟩 {r[k]:.{n}f}" if round(r[k], 3) == best[k] else f"{r[k]:.{n}f}"
+            lo = min((r["rss_mb"] for r in grp if r.get("rss_mb") is not None), default=None)  # older results.json have no memory
+            mem = lambda r: " | " if r.get("rss_mb") is None else f"{'🟩 ' if round(r['rss_mb']) == round(lo) else ''}{r['rss_mb']:.0f} | {r['rss_std_mb']:.0f}"
             for r in grp:
-                print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} |")
+                print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} | {mem(r)} |")
         print(winners(rs))
         print()

@@ -2,4 +2,4 @@
 name = "t5gemma-bench"
 version = "0"
 requires-python = ">=3.10"
-dependencies = ["transformers", "torch", "numpy", "sacrebleu", "sentencepiece", "protobuf"]
+dependencies = ["psutil", "transformers", "torch", "numpy", "sacrebleu", "sentencepiece", "protobuf"]

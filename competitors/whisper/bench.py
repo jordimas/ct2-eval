@@ -81,6 +81,39 @@ def timed(f):
     return f(), time.perf_counter() - t
 
 
+def with_rss(f, children_only=False):
+    """Run f() -> (result, peak resident memory in MB), sampled every 20 ms. children_only: count only child
+    processes (the whisper.cpp / llama.cpp CLIs), so the Python harness itself is not charged to them."""
+    import psutil, threading
+    me, peak, stop = psutil.Process(), [0], threading.Event()
+
+    def rss():
+        total = 0
+        try:
+            procs = me.children(recursive=True) if children_only else [me]
+            for p in procs:
+                try:
+                    total += p.memory_info().rss
+                except psutil.Error:
+                    pass
+        except psutil.Error:
+            pass
+        return total
+
+    def poll():
+        while not stop.is_set():
+            peak[0] = max(peak[0], rss())
+            stop.wait(0.02)
+    t = threading.Thread(target=poll)
+    t.start()
+    try:
+        r = f()
+    finally:
+        stop.set()
+        t.join()
+    return r, max(peak[0], rss()) / 2**20
+
+
 def cpp(name, device, threads, compute):
     def run(path, lang, beam):
         cmd = [whisper_cli(), "-m", HERE / f"models/ggml-{name}{'-q8_0' if compute == 'int8' else ''}.bin", "-f", path,
@@ -217,7 +250,7 @@ for d in ["cpu", "cuda", "mps"] if a.device == "all" else [a.device]:
                     plan.append((d, c, m, b))
         else:
             print(f"skipping {b} on {d}: not available")
-hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct"]
+hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct", "rss_mb", "rss_std_mb"]
 prev = out_dir / "results.json"  # resume: keep earlier results and skip what is already done (delete the file to rerun)
 prev_json = json.load(open(prev)) if prev.exists() else {}
 prev_software = prev_json.get("software", {})
@@ -251,13 +284,15 @@ def report():
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
                 best = {i: min(round(r[i], 3) for r in grp) for i in (9, 6, 8)}  # lowest WER, time, RTF
+                lo = min((r[10] for r in grp if r[10] is not None), default=None)  # lowest memory (older results.json have none)
+                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td{' class=win' if round(r[10]) == round(lo) else ''}>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
 
                 def td(r, i):
                     v = f"{r[i]:.{3 if i == 8 else 2}f}"
                     return f'<td class=win>{v}</td>' if round(r[i], 3) == best[i] else f"<td>{v}</td>"
                 for k, r in enumerate(grp):
                     std = "" if r[7] is None else format(r[7], ".2f")
-                    body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}</tr>"
+                    body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"
             win = []
             for beam in dict.fromkeys(r[4] for r in rs):
                 rb = [r for r in rs if r[4] == beam]
@@ -272,7 +307,7 @@ def report():
                     return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
                 win.append(f"<li><b>Beam {beam}</b> (mean over {', '.join(models)})<ul><li>Fastest, mean RTF: {best(8, 3)}</li><li>Most accurate, mean WER %: {best(9, 2)}</li></ul></li>")
             win = f"<div class=win-line><b>Winner</b><ul>{''.join(win)}</ul></div>" if win else ""
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>{body}</table>{win}"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}div.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
@@ -286,14 +321,15 @@ for device, compute, model, b in plan:
     run(wav0, "en", 1 if b == "sherpa" else beams[0])  # warm-up with the beam size that will be measured
     for beam in [1] if b == "sherpa" else beams:  # sherpa-onnx: greedy only
         for cfg, utts in data.items():
-            runs = [[run(w, LANG[cfg], beam) for w, _ in utts] for _ in range(a.runs)]
+            runs, mems = zip(*[with_rss(lambda: [run(w, LANG[cfg], beam) for w, _ in utts], base(b) == "cpp") for _ in range(a.runs)])
             totals = [sum(t for _, t in r) for r in runs]
             avg, std = statistics.mean(totals), (statistics.stdev(totals) if len(totals) > 1 else 0.0)
             hyp = [norm(h) for h, _ in runs[0]]
             wer = jiwer.wer([norm(t) for _, t in utts], hyp)
             (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
-            rows.append((device, compute, b, model, beam, cfg, avg, std, avg / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer))
-            print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {avg:.2f}±{std:.2f}s RTF {rows[-1][8]:.3f} WER {rows[-1][9]:.2f}%", flush=True)
+            rows.append((device, compute, b, model, beam, cfg, avg, std, avg / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer,
+                         statistics.mean(mems), statistics.stdev(mems) if len(mems) > 1 else 0.0))
+            print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {avg:.2f}±{std:.2f}s RTF {rows[-1][8]:.3f} WER {rows[-1][9]:.2f}% RSS {rows[-1][10]:.0f}±{rows[-1][11]:.0f}MB", flush=True)
     del run
     gc.collect()
     report()  # refresh results.json / results.html after each engine/compute/model

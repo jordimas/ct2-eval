@@ -58,6 +58,39 @@ def timed(f):
     return f(), time.perf_counter() - t
 
 
+def with_rss(f, children_only=False):
+    """Run f() -> (result, peak resident memory in MB), sampled every 20 ms. children_only: count only child
+    processes (the whisper.cpp / llama.cpp CLIs), so the Python harness itself is not charged to them."""
+    import psutil, threading
+    me, peak, stop = psutil.Process(), [0], threading.Event()
+
+    def rss():
+        total = 0
+        try:
+            procs = me.children(recursive=True) if children_only else [me]
+            for p in procs:
+                try:
+                    total += p.memory_info().rss
+                except psutil.Error:
+                    pass
+        except psutil.Error:
+            pass
+        return total
+
+    def poll():
+        while not stop.is_set():
+            peak[0] = max(peak[0], rss())
+            stop.wait(0.02)
+    t = threading.Thread(target=poll)
+    t.start()
+    try:
+        r = f()
+    finally:
+        stop.set()
+        t.join()
+    return r, max(peak[0], rss()) / 2**20
+
+
 def llama_completion():
     for d in ("llama.cpp/build/bin", "llama.cpp/build/bin/Release"):  # Release/: MSVC
         for e in ("llama-completion", "llama-completion.exe"):
@@ -168,7 +201,7 @@ for device in ("cpu", "cuda") if a.device == "all" else (a.device,):
             if a.compute in ("all", compute):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
-rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1)
+rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb)
 
 
 def report():
@@ -180,7 +213,7 @@ def report():
     (out_dir / "results.json").write_text(json.dumps({
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
         "settings": {"threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
-        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1"], "rows": rows}, indent=1))
+        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1", "rss_mb", "rss_std_mb"], "rows": rows}, indent=1))
     name = lambda e: e.replace("ct2", "CTranslate2").replace("hf", "HF transformers").replace("cpp", "llama.cpp")
     sections = ""
     for device in dict.fromkeys(r[0] for r in rows):
@@ -191,12 +224,12 @@ def report():
             body = ""
             for m in dict.fromkeys(r[3] for r in rs):
                 grp = [r for r in rs if r[3] == m]
-                best = {4: min(round(r[4], 2) for r in grp), 6: max(round(r[6], 1) for r in grp), 7: max(round(r[7], 1) for r in grp)}
+                best = {4: min(round(r[4], 2) for r in grp), 6: max(round(r[6], 1) for r in grp), 7: max(round(r[7], 1) for r in grp), 8: min(round(r[8]) for r in grp)}
                 td = lambda r, i, n: f"<td class=win>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
-                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}</tr>"
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th></tr>{body}</table>"
+                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}{td(r, 8, 0)}<td>{r[9]:.0f}</td></tr>"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
     <h1>Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
@@ -214,14 +247,15 @@ for device, compute, model, b in plan:
     run = BACKENDS[base(b)](model, device, a.threads, compute)
     prompts = [p for p, _ in data[model]]
     run(prompts[:2], a.max_new)  # warm-up
-    runs = [run(prompts, a.max_new) for _ in range(a.runs)]
+    runs, mems = zip(*[with_rss(lambda: run(prompts, a.max_new), base(b) == "cpp") for _ in range(a.runs)])
     times = [t for _, _, t in runs]
     avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
     texts, ntok, _ = runs[0]
     score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model]))
     (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n")
-    rows.append((device, compute, b, model, avg, std, ntok / avg, score))
-    print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f}", flush=True)
+    rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
+    rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std))
+    print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
     del run
     gc.collect()
     report()
