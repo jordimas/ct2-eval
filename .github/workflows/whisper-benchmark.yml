@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, macos-14]
     permissions:
       contents: read
     env:
@@ -40,6 +40,7 @@ jobs:
       SECONDS_OF_AUDIO: ${{ inputs.seconds }}
       RUNS: ${{ inputs.runs }}
       BEAMS: ${{ inputs.beams }}
+      DEVICE: ${{ runner.os == 'macOS' && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
     defaults:
       run:
         shell: bash
@@ -95,7 +96,7 @@ jobs:
       - name: Run benchmark
         run: |
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device cpu --backends "cpp,sherpa,ct2@$v" \
+            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "cpp,sherpa,ct2@$v" \
               --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 

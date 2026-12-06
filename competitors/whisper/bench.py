@@ -160,7 +160,8 @@ def base(b):
     return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
 # Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
 COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
-           "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]}}
+           "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},
+           "mps": {"hf": ["fp16"]}}  # Apple GPU (Metal Performance Shaders): PyTorch only
 
 
 def available(b, device):
@@ -168,6 +169,11 @@ def available(b, device):
         return True
     if b == "sherpa":
         return False  # CPU only here
+    if device == "mps":
+        if b != "hf":
+            return False  # CTranslate2 has no MPS backend; whisper.cpp here is built without Metal
+        import torch
+        return torch.backends.mps.is_available()
     if b == "hf":
         import torch
         return torch.cuda.is_available()
@@ -184,7 +190,7 @@ ap.add_argument("--beams", default="5", help="beam sizes, e.g. 1,5 (5 is the fas
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
 ap.add_argument("--langs", default="en_us")
 ap.add_argument("--seconds", type=int, default=120, help="max audio per language")
-ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda"], help="all = every device available")
+ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")
 ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
 ap.add_argument("--runs", type=int, default=3)
 a = ap.parse_args()
@@ -198,7 +204,7 @@ out_dir = HERE / "results"
 out_dir.mkdir(exist_ok=True)
 beams = list(map(int, a.beams.split(",")))
 plan = []
-for d in ["cpu", "cuda"] if a.device == "all" else [a.device]:
+for d in ["cpu", "cuda", "mps"] if a.device == "all" else [a.device]:
     for b in a.backends.split(","):
         if available(base(b), d):
             for c in COMPUTE[d][base(b)]:
