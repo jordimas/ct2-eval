@@ -18,7 +18,7 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         for m in dict.fromkeys(r["model"] for r in rs):
             grp = [r for r in rs if r["model"] == m]
             best = {"tokens_per_s": max(round(r["tokens_per_s"], 1) for r in grp), "avg_s": min(round(r["avg_s"], 2) for r in grp), "f1": max(round(r["f1"], 1) for r in grp), "rss_mb": min(round(r["rss_mb"]) for r in grp)}
-            f = lambda r, k, n: f"🟩 {r[k]:.{n}f}" if round(r[k], n) == best[k] else f"{r[k]:.{n}f}"
+            f = lambda r, k, n: f"{'🟦' if k == 'f1' else '🟩'} {r[k]:.{n}f}" if round(r[k], n) == best[k] else f"{r[k]:.{n}f}"
             for r in grp:
                 print(f"| {m} | {name(r['engine'])} | {r['compute']} | {f(r, 'tokens_per_s', 1)} | {f(r, 'avg_s', 2)} | {r['std_s']:.2f} | {f(r, 'f1', 1)} | {f(r, 'rss_mb', 0)} | {r['rss_std_mb']:.0f} |")
         print()

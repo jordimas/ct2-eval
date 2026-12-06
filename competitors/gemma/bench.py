@@ -225,13 +225,13 @@ def report():
             for m in dict.fromkeys(r[3] for r in rs):
                 grp = [r for r in rs if r[3] == m]
                 best = {4: min(round(r[4], 2) for r in grp), 6: max(round(r[6], 1) for r in grp), 7: max(round(r[7], 1) for r in grp), 8: min(round(r[8]) for r in grp)}
-                td = lambda r, i, n: f"<td class=win>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
+                td = lambda r, i, n: f"<td class={'acc' if i == 7 else 'win'}>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
                     body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}{td(r, 8, 0)}<td>{r[9]:.0f}</td></tr>"
             sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
-    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>
     <h1>Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs} prompts={a.prompts} max new tokens={a.max_new}</p>{sections}""")
 

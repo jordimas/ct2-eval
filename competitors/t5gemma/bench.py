@@ -188,13 +188,13 @@ def report():
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
                 best = {6: min(round(r[6], 2) for r in grp), 8: max(round(r[8], 1) for r in grp), 9: max(round(r[9], 2) for r in grp), 10: min(round(r[10]) for r in grp)}
-                td = lambda r, i, n: f"<td class=win>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
+                td = lambda r, i, n: f"<td class={'acc' if i == 9 else 'win'}>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>" if k == 0 else ""
                     body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9, 2)}{td(r, 6, 2)}<td>{r[7]:.2f}</td>{td(r, 8, 1)}{td(r, 10, 0)}<td>{r[11]:.0f}</td></tr>"
             sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>BLEU</th><th>avg time s</th><th>std s</th><th>tokens/s</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>T5Gemma benchmark</title>
-    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}</style>
+    <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>
     <h1>T5Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs} batch={a.batch} segments={a.segments}</p>{sections}""")
 
