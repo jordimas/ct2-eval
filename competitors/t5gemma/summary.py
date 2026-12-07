@@ -11,7 +11,7 @@ hw = d["hardware"]
 print(f"## T5Gemma benchmark\n\n{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}  \n{json.dumps(d['versions'])}\n")
 
 def f(r, k, n):
-    """Mark the best of its peers (same device, compute type, model, beam and language; at least 2 needed): blue for accuracy, green for time, speed and memory."""
+    """Mark the best of its peers (same device, compute type, model, beam and language; at least 2 needed): blue for accuracy, green for time and speed; memory (RSS) is informational, never a winner."""
     ps = [x for x in rows if (x["device"], x["compute"], x["model"], x["beam"], x["lang"]) == (r["device"], r["compute"], r["model"], r["beam"], r["lang"])]
     best = (max if k in ("tokens_per_s", "bleu") else min)(round(x[k], n) for x in ps)
     return f"{'🟦' if k == 'bleu' else '🟩'} {r[k]:.{n}f}" if len(ps) > 1 and round(r[k], n) == best else f"{r[k]:.{n}f}"
@@ -26,5 +26,5 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         for m, b, l in dict.fromkeys((r["model"], r["beam"], r["lang"]) for r in rs):
             grp = [r for r in rs if (r["model"], r["beam"], r["lang"]) == (m, b, l)]
             for r in grp:
-                print(f"| {m} | {b} | {name(r['engine'])} | {r['compute']} | {f(r, 'bleu', 2)} | {f(r, 'avg_s', 2)} | {r['std_s']:.2f} | {f(r, 'tokens_per_s', 1)} | {f(r, 'rss_mb', 0)} | {r['rss_std_mb']:.0f} |")
+                print(f"| {m} | {b} | {name(r['engine'])} | {r['compute']} | {f(r, 'bleu', 2)} | {f(r, 'avg_s', 2)} | {r['std_s']:.2f} | {f(r, 'tokens_per_s', 1)} | {r['rss_mb']:.0f} | {r['rss_std_mb']:.0f} |")
         print()

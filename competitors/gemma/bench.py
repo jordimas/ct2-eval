@@ -215,7 +215,7 @@ rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb
 
 
 def wins(r, i, n):
-    """Is r the best of its peers on column i? Peers: same device, compute type and model (at least 2 needed); higher is better for tokens/s and F1, lower for time and memory."""
+    """Is r the best of its peers on column i? Peers: same device, compute type and model (at least 2 needed); higher is better for tokens/s and F1, lower for time."""
     ps = [x for x in rows if (x[0], x[1], x[3]) == (r[0], r[1], r[3])]
     return len(ps) > 1 and round(r[i], n) == (max if i in (6, 7) else min)(round(x[i], n) for x in ps)
 
@@ -243,7 +243,7 @@ def report():
                 td = lambda r, i, n: f"<td class={'acc' if i == 7 else 'win'}>{r[i]:.{n}f}</td>" if wins(r, i, n) else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
-                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}{td(r, 8, 0)}<td>{r[9]:.0f}</td></tr>"
+                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}<td>{r[8]:.0f}</td><td>{r[9]:.0f}</td></tr>"
             sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>

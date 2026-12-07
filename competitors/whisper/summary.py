@@ -30,7 +30,7 @@ print(f"## Whisper benchmark\n\n{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']}
 rows = [{**r, "mean_s": r.get("mean_s", r.get("median_s"))} for r in d["results"]]  # older files have median_s
 
 def f(r, k, n):
-    """Mark the lowest of its peers (same device, compute type, model and language; at least 2 needed): blue for WER, green for time and memory.
+    """Mark the lowest of its peers (same device, compute type, model and language; at least 2 needed): blue for WER, green for time; memory (RSS) is informational, never a winner.
     sherpa-onnx is greedy-only, so it is compared at the highest beam of the run."""
     beam = lambda x: max(y["beam"] for y in rows) if x["backend"] == "sherpa" else x["beam"]
     ps = [x for x in rows if x.get(k) is not None and (x["device"], x["compute"], x["model"], x["lang"], beam(x)) == (r["device"], r["compute"], r["model"], r["lang"], beam(r))]
@@ -46,7 +46,7 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         print("| model | beam | engine | compute | WER % | avg time s | std s | RTF | RSS MB | RSS std MB |\n|---|---|---|---|--:|--:|--:|--:|--:|--:|")
         for m, b, l in dict.fromkeys((r["model"], r["beam"], r["lang"]) for r in rs):
             grp = [r for r in rs if (r["model"], r["beam"], r["lang"]) == (m, b, l)]
-            mem = lambda r: " | " if r.get("rss_mb") is None else f"{f(r, 'rss_mb', 0)} | {r['rss_std_mb']:.0f}"  # older results.json have no memory
+            mem = lambda r: " | " if r.get("rss_mb") is None else f"{r['rss_mb']:.0f} | {r['rss_std_mb']:.0f}"  # older results.json have no memory
             for r in grp:
                 print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} | {mem(r)} |")
         print(winners(rs))

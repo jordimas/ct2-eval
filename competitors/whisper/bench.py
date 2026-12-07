@@ -294,7 +294,7 @@ def report():
             body = ""
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
-                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td{' class=win' if wins(r, 10, 0) else ''}>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
+                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
 
                 def td(r, i):
                     v = f"{r[i]:.{3 if i == 8 else 2}f}"
