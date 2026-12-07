@@ -148,7 +148,7 @@ def cpp(name, device, threads, compute):
         for p in prompts:
             cmd = [llama_completion(), "-m", model, "-p", p, "-n", max_new, "--temp", "0", "-t", threads, "-c", 2048,
                    "-no-cnv", "--no-display-prompt", "--no-warmup", "--perf"] + (["-ngl", "0"] if device == "cpu" else [])
-            r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL,
+            r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True, stdin=subprocess.DEVNULL,
                                env={**os.environ, "LC_ALL": "C"})  # C locale: "." decimal separator in the timings
             ms = {k: float(v) for k, v in re.findall(r"\b(prompt eval|eval) time =\s*([\d.]+) ms", r.stderr)}
             runs = int(re.search(r"\beval time =\s*[\d.]+ ms /\s*(\d+) runs", r.stderr).group(1))

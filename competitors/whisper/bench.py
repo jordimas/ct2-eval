@@ -118,7 +118,7 @@ def cpp(name, device, threads, compute):
     def run(path, lang, beam):
         cmd = [whisper_cli(), "-m", HERE / f"models/ggml-{name}{'-q8_0' if compute == 'int8' else ''}.bin", "-f", path,
                "-l", lang, "-bs", beam, "-t", threads, "-nt", "-nf"] + (["-ng"] if device == "cpu" else [])
-        r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True)
+        r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
         t = dict(re.findall(r"(load|total) time =\s*([\d.]+) ms", r.stderr))
         return r.stdout.strip(), (float(t["total"]) - float(t["load"])) / 1000  # exclude model load
     return run
