@@ -9,6 +9,14 @@ d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent /
 rows = [dict(zip(d["columns"], r)) for r in d["rows"]]
 hw = d["hardware"]
 print(f"## Gemma benchmark\n\n{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}  \n{json.dumps(d['versions'])}\n")
+
+def f(r, k, n):
+    """Mark the best of its peers (same device, compute type and model; at least 2 needed): blue for accuracy, green for time, speed and memory."""
+    ps = [x for x in rows if (x["device"], x["compute"], x["model"]) == (r["device"], r["compute"], r["model"])]
+    best = (max if k in ("tokens_per_s", "f1") else min)(round(x[k], n) for x in ps)
+    return f"{'🟦' if k == 'f1' else '🟩'} {r[k]:.{n}f}" if len(ps) > 1 and round(r[k], n) == best else f"{r[k]:.{n}f}"
+
+
 for dev in dict.fromkeys(r["device"] for r in rows):
     for group in ("int8", "float"):
         rs = [r for r in rows if r["device"] == dev and (r["compute"] == "int8") == (group == "int8")]
@@ -17,8 +25,6 @@ for dev in dict.fromkeys(r["device"] for r in rows):
         print(f"### {dev} / {group}\n\n| model | engine | compute | tokens/s | avg time s | std s | SQuAD F1 | RSS MB | RSS std MB |\n|---|---|---|--:|--:|--:|--:|--:|--:|")
         for m in dict.fromkeys(r["model"] for r in rs):
             grp = [r for r in rs if r["model"] == m]
-            best = {"tokens_per_s": max(round(r["tokens_per_s"], 1) for r in grp), "avg_s": min(round(r["avg_s"], 2) for r in grp), "f1": max(round(r["f1"], 1) for r in grp), "rss_mb": min(round(r["rss_mb"]) for r in grp)}
-            f = lambda r, k, n: f"{'🟦' if k == 'f1' else '🟩'} {r[k]:.{n}f}" if round(r[k], n) == best[k] else f"{r[k]:.{n}f}"
             for r in grp:
                 print(f"| {m} | {name(r['engine'])} | {r['compute']} | {f(r, 'tokens_per_s', 1)} | {f(r, 'avg_s', 2)} | {r['std_s']:.2f} | {f(r, 'f1', 1)} | {f(r, 'rss_mb', 0)} | {r['rss_std_mb']:.0f} |")
         print()

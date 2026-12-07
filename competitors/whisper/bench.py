@@ -266,6 +266,14 @@ done = {(r[0], r[1], r[3], r[2]) for r in rows}
 plan = [p for p in plan if p not in done]
 total = len(rows) + sum(1 if p[3] == 'sherpa' else len(beams) for p in plan) * len(data)
 
+def wins(r, i, n):
+    """Is r the lowest of its peers on column i? Peers: same device, compute type, model and language (at least 2 needed).
+    sherpa-onnx is greedy-only, so it is compared at the highest beam of the run."""
+    beam = lambda x: max(y[4] for y in rows) if x[2] == "sherpa" else x[4]
+    ps = [x for x in rows if x[i] is not None and (x[0], x[1], x[3], x[5], beam(x)) == (r[0], r[1], r[3], r[5], beam(r))]
+    return r[i] is not None and len(ps) > 1 and round(r[i], n) == min(round(x[i], n) for x in ps)
+
+
 def report():
     whisper_cpp = sh(f"git -C {HERE}/whisper.cpp describe --tags") if "cpp" in a.backends else prev_software.get("whisper.cpp")
     hw = hardware()
@@ -286,13 +294,11 @@ def report():
             body = ""
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
-                best = {i: min(round(r[i], 3) for r in grp) for i in (9, 6, 8)}  # lowest WER, time, RTF
-                lo = min((r[10] for r in grp if r[10] is not None), default=None)  # lowest memory (older results.json have none)
-                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td{' class=win' if round(r[10]) == round(lo) else ''}>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
+                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td{' class=win' if wins(r, 10, 0) else ''}>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
 
                 def td(r, i):
                     v = f"{r[i]:.{3 if i == 8 else 2}f}"
-                    return f"<td class={'acc' if i == 9 else 'win'}>{v}</td>" if round(r[i], 3) == best[i] else f"<td>{v}</td>"
+                    return f"<td class={'acc' if i == 9 else 'win'}>{v}</td>" if wins(r, i, 3) else f"<td>{v}</td>"
                 for k, r in enumerate(grp):
                     std = "" if r[7] is None else format(r[7], ".2f")
                     body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"

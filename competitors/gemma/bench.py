@@ -214,6 +214,12 @@ hw = hardware()
 rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb)
 
 
+def wins(r, i, n):
+    """Is r the best of its peers on column i? Peers: same device, compute type and model (at least 2 needed); higher is better for tokens/s and F1, lower for time and memory."""
+    ps = [x for x in rows if (x[0], x[1], x[3]) == (r[0], r[1], r[3])]
+    return len(ps) > 1 and round(r[i], n) == (max if i in (6, 7) else min)(round(x[i], n) for x in ps)
+
+
 def report():
     vers = {"transformers": version("transformers"), "torch": version("torch"), "llama.cpp": sh(f"{llama_completion()} --version 2>&1 | grep -m1 -i version") or "unknown"}
     try:
@@ -234,8 +240,7 @@ def report():
             body = ""
             for m in dict.fromkeys(r[3] for r in rs):
                 grp = [r for r in rs if r[3] == m]
-                best = {4: min(round(r[4], 2) for r in grp), 6: max(round(r[6], 1) for r in grp), 7: max(round(r[7], 1) for r in grp), 8: min(round(r[8]) for r in grp)}
-                td = lambda r, i, n: f"<td class={'acc' if i == 7 else 'win'}>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
+                td = lambda r, i, n: f"<td class={'acc' if i == 7 else 'win'}>{r[i]:.{n}f}</td>" if wins(r, i, n) else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
                     body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}{td(r, 8, 0)}<td>{r[9]:.0f}</td></tr>"

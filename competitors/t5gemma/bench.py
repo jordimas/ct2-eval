@@ -175,6 +175,12 @@ hw = hardware()
 rows = []  # (device, compute, engine, model, beam, lang, avg, std, tokens/s, bleu, rss_mb, rss_std_mb)
 
 
+def wins(r, i, n):
+    """Is r the best of its peers on column i? Peers: same device, compute type, model, beam and language (at least 2 needed); higher is better for tokens/s and BLEU, lower for time and memory."""
+    ps = [x for x in rows if (x[0], x[1], x[3], x[4], x[5]) == (r[0], r[1], r[3], r[4], r[5])]
+    return len(ps) > 1 and round(r[i], n) == (max if i in (8, 9) else min)(round(x[i], n) for x in ps)
+
+
 def report():
     vers = {"transformers": version("transformers"), "torch": version("torch"), "sacrebleu": version("sacrebleu")}
     try:
@@ -195,8 +201,7 @@ def report():
             body = ""
             for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
                 grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
-                best = {6: min(round(r[6], 2) for r in grp), 8: max(round(r[8], 1) for r in grp), 9: max(round(r[9], 2) for r in grp), 10: min(round(r[10]) for r in grp)}
-                td = lambda r, i, n: f"<td class={'acc' if i == 9 else 'win'}>{r[i]:.{n}f}</td>" if round(r[i], n) == best[i] else f"<td>{r[i]:.{n}f}</td>"
+                td = lambda r, i, n: f"<td class={'acc' if i == 9 else 'win'}>{r[i]:.{n}f}</td>" if wins(r, i, n) else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>" if k == 0 else ""
                     body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9, 2)}{td(r, 6, 2)}<td>{r[7]:.2f}</td>{td(r, 8, 1)}{td(r, 10, 0)}<td>{r[11]:.0f}</td></tr>"
