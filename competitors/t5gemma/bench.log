@@ -1,40 +1,0 @@
-loading hf t5gemma-b-b-prefixlm-it fp32 on cpu...
-[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
-Loading weights:   0%|          | 0/340 [00:00<?, ?it/s]Loading weights:  91%|█████████ | 309/340 [00:00<00:00, 3089.58it/s]Loading weights: 100%|██████████| 340/340 [00:00<00:00, 3367.50it/s]
-[1/16] cpu fp32 hf t5gemma-b-b-prefixlm-it beam=1 es_MX: 210.53±0.26s 15.2 tok/s BLEU 15.53
-[2/16] cpu fp32 hf t5gemma-b-b-prefixlm-it beam=4 es_MX: 143.65±0.00s 20.3 tok/s BLEU 14.64
-loading hf t5gemma-2b-2b-prefixlm-it fp32 on cpu...
-Loading weights:   0%|          | 0/732 [00:00<?, ?it/s]Loading weights:   0%|          | 1/732 [00:00<01:46,  6.88it/s]Loading weights:  50%|████▉     | 363/732 [00:00<00:00, 1754.63it/s]Loading weights:  77%|███████▋  | 567/732 [00:00<00:00, 1342.93it/s]Loading weights: 100%|██████████| 732/732 [00:00<00:00, 1429.84it/s]
-[3/16] cpu fp32 hf t5gemma-2b-2b-prefixlm-it beam=1 es_MX: 1343.61±0.63s 2.0 tok/s BLEU 42.34
-[4/16] cpu fp32 hf t5gemma-2b-2b-prefixlm-it beam=4 es_MX: 1076.95±24.88s 2.6 tok/s BLEU 42.81
-loading hf t5gemma-b-b-prefixlm-it int8 on cpu...
-Loading weights:   0%|          | 0/340 [00:00<?, ?it/s]Loading weights: 100%|██████████| 340/340 [00:00<00:00, 3488.14it/s]
-/home/jordi/sc/ct2-eval/competitors/t5gemma/bench.py:53: DeprecationWarning: torch.ao.quantization is deprecated and will be removed in 2.10. 
-For migrations of users: 
-1. Eager mode quantization (torch.ao.quantization.quantize, torch.ao.quantization.quantize_dynamic), please migrate to use torchao eager mode quantize_ API instead 
-2. FX graph mode quantization (torch.ao.quantization.quantize_fx.prepare_fx,torch.ao.quantization.quantize_fx.convert_fx, please migrate to use torchao pt2e quantization API instead (prepare_pt2e, convert_pt2e) 
-3. pt2e quantization has been migrated to torchao (https://github.com/pytorch/ao/tree/main/torchao/quantization/pt2e) 
-see https://github.com/pytorch/ao/issues/2259 for more details
-  m = torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
-/home/jordi/sc/ct2-eval/competitors/t5gemma/.venv/lib/python3.14/site-packages/torch/ao/nn/quantized/modules/utils.py:72: UserWarning: torch.quantize_per_tensor, torch.quantize_per_channel and other quantized tensor creation functions that produce tensors with dtype torch.quint8, torch.qint8, and torch.qint32 are deprecated and will be removed in a future PyTorch release. Please see https://github.com/pytorch/pytorch/issues/184982 for more information. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/quantized/Quantizer.cpp:111.)
-  qweight = torch.quantize_per_tensor(
-[5/16] cpu int8 hf t5gemma-b-b-prefixlm-it beam=1 es_MX: 59.41±0.94s 95.4 tok/s BLEU 4.09
-[6/16] cpu int8 hf t5gemma-b-b-prefixlm-it beam=4 es_MX: 108.94±0.70s 56.5 tok/s BLEU 3.34
-loading hf t5gemma-2b-2b-prefixlm-it int8 on cpu...
-Loading weights:   0%|          | 0/732 [00:00<?, ?it/s]Loading weights:   0%|          | 1/732 [00:00<01:32,  7.92it/s]Loading weights:  47%|████▋     | 347/732 [00:00<00:00, 1821.49it/s]Loading weights:  75%|███████▍  | 548/732 [00:00<00:00, 1356.59it/s]Loading weights: 100%|██████████| 732/732 [00:00<00:00, 1505.20it/s]
-[7/16] cpu int8 hf t5gemma-2b-2b-prefixlm-it beam=1 es_MX: 223.01±1.75s 15.6 tok/s BLEU 27.78
-[8/16] cpu int8 hf t5gemma-2b-2b-prefixlm-it beam=4 es_MX: 338.59±0.91s 11.8 tok/s BLEU 19.93
-loading ct2 t5gemma-b-b-prefixlm-it fp32 on cpu...
-[9/16] cpu fp32 ct2 t5gemma-b-b-prefixlm-it beam=1 es_MX: 64.33±0.16s 49.6 tok/s BLEU 15.23
-[10/16] cpu fp32 ct2 t5gemma-b-b-prefixlm-it beam=4 es_MX: 78.54±0.48s 26.8 tok/s BLEU 16.55
-loading ct2 t5gemma-2b-2b-prefixlm-it fp32 on cpu...
-[11/16] cpu fp32 ct2 t5gemma-2b-2b-prefixlm-it beam=1 es_MX: 526.22±0.11s 5.1 tok/s BLEU 42.43
-[12/16] cpu fp32 ct2 t5gemma-2b-2b-prefixlm-it beam=4 es_MX: 962.96±0.47s 2.8 tok/s BLEU 42.57
-loading ct2 t5gemma-b-b-prefixlm-it int8 on cpu...
-[13/16] cpu int8 ct2 t5gemma-b-b-prefixlm-it beam=1 es_MX: 17.69±0.06s 134.3 tok/s BLEU 11.45
-[14/16] cpu int8 ct2 t5gemma-b-b-prefixlm-it beam=4 es_MX: 19.16±0.05s 106.6 tok/s BLEU 13.77
-loading ct2 t5gemma-2b-2b-prefixlm-it int8 on cpu...
-[15/16] cpu int8 ct2 t5gemma-2b-2b-prefixlm-it beam=1 es_MX: 189.22±0.20s 15.0 tok/s BLEU 43.13
-[16/16] cpu int8 ct2 t5gemma-2b-2b-prefixlm-it beam=4 es_MX: 191.05±0.18s 13.6 tok/s BLEU 43.26
-
-wrote /home/jordi/sc/ct2-eval/competitors/t5gemma/results/results.json /home/jordi/sc/ct2-eval/competitors/t5gemma/results/results.html
