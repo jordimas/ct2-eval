@@ -1,0 +1,73 @@
+name: whisper-arm-investigation
+
+# Why is whisper.cpp ~5x slower than CTranslate2 on ubuntu-22.04-arm? The cmake log of the benchmark shows every ARM feature probe
+# failing (dotprod, i8mm, sve, even "nodotprod"), so the default `-DGGML_NATIVE=ON` build may end up as plain armv8-a.
+# This builds whisper.cpp several ways and times a short clip (medium model) so the variants can be compared.
+on:
+  workflow_dispatch:
+
+env:
+  REF: v1.9.5
+
+jobs:
+  arm:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: native-gcc11, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=ON"}
+          - {name: arch-armv8.6, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16"}
+          - {name: native-gcc12, cc: gcc-12, cxx: g++-12, flags: "-DGGML_NATIVE=ON"}
+          - {name: arch-armv8.6-openblas, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16 -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS"}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Machine and compiler
+        run: |
+          lscpu | grep -E "Model name|Architecture|Flags|Features" | cut -c1-300
+          grep -m1 Features /proc/cpuinfo
+          gcc --version | head -1
+          echo "--- what -mcpu=native resolves to:"
+          gcc -mcpu=native -Q --help=target 2>&1 | grep -E "^\s+-m(cpu|arch|tune)=" || true
+          gcc -mcpu=native -E -v - </dev/null 2>&1 | grep -E "cc1.*-mcpu|cannot|warning" | cut -c1-300 || true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libopenblas-dev gcc-12 g++-12
+
+      - name: Build whisper.cpp
+        run: |
+          git clone --depth 1 --branch "$REF" https://github.com/ggml-org/whisper.cpp
+          CC=${{ matrix.cc }} CXX=${{ matrix.cxx }} cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release ${{ matrix.flags }} 2>&1 | tee cmake.log
+          echo "--- feature probes:"
+          grep -E "HAVE_DOTPROD|HAVE_SVE|HAVE_MATMUL_INT8|GGML_MACHINE_SUPPORTS_(dotprod|i8mm) |ARM detected|Adding CPU backend" cmake.log || true
+          cmake --build whisper.cpp/build --config Release -j "$(nproc)" >/dev/null
+          echo "--- compile flags actually used for the ggml cpu backend:"
+          grep -rhoE "(-mcpu=[^ ]+|-march=[^ ]+)" whisper.cpp/build/ggml/src/ggml-cpu/CMakeFiles/ggml-cpu.dir/flags.make | sort -u
+
+      - name: Models and sample
+        run: |
+          mkdir -p models
+          curl -fL -o models/ggml-medium.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin
+          whisper.cpp/build/bin/whisper-quantize models/ggml-medium.bin models/ggml-medium-q8_0.bin q8_0
+
+      - name: Time it
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo '```'
+            for model in medium medium-q8_0; do
+              for beam in 1 5; do
+                echo "== $model beam=$beam (-t 2)"
+                for run in 1 2; do
+                  whisper.cpp/build/bin/whisper-cli -m models/ggml-$model.bin -f whisper.cpp/samples/jfk.wav -bs $beam -t 2 -nt -nf -ng 2>&1 \
+                    | grep -E "system_info|encode time|decode time|batchd time|total time" | sed 's/whisper_print_timings: //' | cut -c1-260
+                done
+              done
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
