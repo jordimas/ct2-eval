@@ -11,7 +11,7 @@ env:
 
 jobs:
   arm:
-    runs-on: ubuntu-22.04-arm
+    runs-on: ${{ matrix.os || 'ubuntu-22.04-arm' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -22,6 +22,11 @@ jobs:
           - {name: arch-armv8.6, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16"}
           - {name: native-gcc12, cc: gcc-12, cxx: g++-12, flags: "-DGGML_NATIVE=ON"}
           - {name: arch-armv8.6-openblas, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16 -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS"}
+          # From llama.cpp's release workflow (the official Linux/ARM binaries): no -mcpu=native; every CPU variant is built and the best
+          # one is chosen at runtime. It builds on ubuntu-24.04-arm with gcc-14 (older gcc lacks the armv9.2 features of the variants).
+          - {name: all-variants-gcc14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, flags: "-DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DBUILD_SHARED_LIBS=ON"}
+          # llama.cpp docs/build.md "Native AArch64/arm64 build": Arm KleidiAI micro-kernels for quantized matmul
+          - {name: native-kleidiai, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, flags: "-DGGML_NATIVE=ON -DGGML_CPU_KLEIDIAI=ON"}
     defaults:
       run:
         shell: bash
@@ -43,7 +48,8 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libopenblas-dev gcc-12 g++-12
+          sudo apt-get install -y -qq libopenblas-dev
+          for p in gcc-12 g++-12 gcc-14 g++-14; do sudo apt-get install -y -qq $p || true; done  # which exist depends on the image
 
       - name: Build whisper.cpp
         run: |
