@@ -258,7 +258,7 @@ prev = out_dir / "results.json"  # resume: keep earlier results and skip what is
 prev_json = json.load(open(prev)) if prev.exists() else {}
 prev_software = prev_json.get("software", {})
 for b in a.backends.split(","):  # ct2@x.y.z must run in an environment with that CTranslate2 version
-    if "@" in b:
+    if "@" in b and b.split("@")[1][0].isdigit():  # a non-numeric tag (ct2@new) labels a custom build: no version check
         import ctranslate2
         assert ctranslate2.__version__ == b.split("@")[1], f"{b}: installed CTranslate2 is {ctranslate2.__version__}"
 rows = [tuple(r.get(k, r.get("median_s") if k == "mean_s" else None) for k in hdr) for r in prev_json.get("results", [])]  # older files: median_s, no std_s

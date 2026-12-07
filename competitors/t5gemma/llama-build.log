@@ -1,0 +1,87 @@
+[ 10%] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[ 10%] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/gguf.cpp.o
+[ 10%] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-threading.cpp.o
+[ 10%] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml-quants.c.o
+[ 10%] Building CXX object common/CMakeFiles/build_info.dir/build-info.cpp.o
+[ 10%] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml-alloc.c.o
+[ 13%] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-backend.cpp.o
+[ 13%] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml.cpp.o
+[ 13%] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-opt.cpp.o
+[ 13%] Built target build_info
+[ 13%] Linking CXX shared library ../../bin/libggml-base.so
+[ 13%] Built target ggml-base
+[ 24%] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.c.o
+[ 24%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/hbm.cpp.o
+[ 24%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.cpp.o
+[ 24%] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/quants.c.o
+[ 24%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/traits.cpp.o
+[ 24%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ops.cpp.o
+[ 27%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/binary-ops.cpp.o
+[ 27%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/llamafile/sgemm.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/repack.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/repack.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/mmq.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/amx.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/vec.cpp.o
+[ 31%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/unary-ops.cpp.o
+[ 34%] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/quants.c.o
+[ 37%] Linking CXX shared library ../../bin/libggml-cpu.so
+[ 37%] Built target ggml-cpu
+[ 37%] Building CXX object ggml/src/CMakeFiles/ggml.dir/ggml-backend-reg.cpp.o
+[ 37%] Linking CXX shared library ../../bin/libggml.so
+[ 37%] Built target ggml
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama-batch.cpp.o
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama-arch.cpp.o
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama-context.cpp.o
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama.cpp.o
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama-cparams.cpp.o
+[ 44%] Building CXX object src/CMakeFiles/llama.dir/llama-adapter.cpp.o
+[ 48%] Building CXX object src/CMakeFiles/llama.dir/llama-hparams.cpp.o
+[ 48%] Building CXX object src/CMakeFiles/llama.dir/llama-graph.cpp.o
+[ 48%] Building CXX object src/CMakeFiles/llama.dir/llama-impl.cpp.o
+[ 51%] Building CXX object src/CMakeFiles/llama.dir/llama-memory.cpp.o
+[ 51%] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-unified-iswa.cpp.o
+[ 58%] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-unified.cpp.o
+[ 58%] Building CXX object src/CMakeFiles/llama.dir/llama-chat.cpp.o
+[ 58%] Building CXX object src/CMakeFiles/llama.dir/llama-grammar.cpp.o
+[ 58%] Building CXX object src/CMakeFiles/llama.dir/llama-io.cpp.o
+[ 58%] Building CXX object src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.o
+[ 62%] Building CXX object src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.o
+[ 62%] Building CXX object src/CMakeFiles/llama.dir/llama-mmap.cpp.o
+[ 65%] Building CXX object src/CMakeFiles/llama.dir/llama-model-loader.cpp.o
+[ 65%] Building CXX object src/CMakeFiles/llama.dir/llama-model-saver.cpp.o
+[ 65%] Building CXX object src/CMakeFiles/llama.dir/llama-model.cpp.o
+[ 68%] Building CXX object src/CMakeFiles/llama.dir/llama-quant.cpp.o
+[ 68%] Building CXX object src/CMakeFiles/llama.dir/llama-sampling.cpp.o
+[ 72%] Building CXX object src/CMakeFiles/llama.dir/llama-vocab.cpp.o
+[ 72%] Building CXX object src/CMakeFiles/llama.dir/unicode-data.cpp.o
+[ 72%] Building CXX object src/CMakeFiles/llama.dir/unicode.cpp.o
+[ 75%] Linking CXX shared library ../bin/libllama.so
+[ 75%] Built target llama
+[ 75%] Building CXX object common/CMakeFiles/common.dir/arg.cpp.o
+[ 75%] Building CXX object common/CMakeFiles/common.dir/chat.cpp.o
+[ 75%] Building CXX object common/CMakeFiles/common.dir/console.cpp.o
+[ 79%] Building CXX object common/CMakeFiles/common.dir/common.cpp.o
+[ 82%] Building CXX object common/CMakeFiles/common.dir/json-partial.cpp.o
+[ 82%] Building CXX object common/CMakeFiles/common.dir/chat-parser.cpp.o
+[ 86%] Building CXX object common/CMakeFiles/common.dir/json-schema-to-grammar.cpp.o
+[ 86%] Building CXX object common/CMakeFiles/common.dir/llguidance.cpp.o
+[ 86%] Building CXX object common/CMakeFiles/common.dir/regex-partial.cpp.o
+[ 86%] Building CXX object common/CMakeFiles/common.dir/speculative.cpp.o
+[ 93%] Building CXX object common/CMakeFiles/common.dir/ngram-cache.cpp.o
+[ 93%] Building CXX object common/CMakeFiles/common.dir/sampling.cpp.o
+[ 93%] Building CXX object common/CMakeFiles/common.dir/log.cpp.o
+[ 96%] Linking CXX static library libcommon.a
+[ 96%] Built target common
+[100%] Building CXX object tools/main/CMakeFiles/llama-cli.dir/main.cpp.o
+[100%] Linking CXX executable ../../bin/llama-cli
+[100%] Built target llama-cli
+[  0%] Built target build_info
+[ 13%] Built target ggml-base
+[ 37%] Built target ggml-cpu
+[ 37%] Built target ggml
+[ 75%] Built target llama
+[ 96%] Built target common
+[100%] Building CXX object tools/quantize/CMakeFiles/llama-quantize.dir/quantize.cpp.o
+[100%] Linking CXX executable ../../bin/llama-quantize
+[100%] Built target llama-quantize

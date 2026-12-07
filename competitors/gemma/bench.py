@@ -211,7 +211,11 @@ for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
             if a.compute in ("all", compute):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
-rows = []  # (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb)
+prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results
+rows = [tuple(r) for r in prev.get("rows", [])]
+done = {(r[0], r[1], r[3], r[2]) for r in rows}
+plan = [p for p in plan if p not in done]
+# row: (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb)
 
 
 def wins(r, i, n):
@@ -222,15 +226,17 @@ def wins(r, i, n):
 
 def report():
     vers = {"transformers": version("transformers"), "torch": version("torch"), "llama.cpp": sh(f"{llama_completion()} --version 2>&1 | grep -m1 -i version") or "unknown"}
-    try:
-        vers["ctranslate2"] = version("ctranslate2")
-    except Exception:
-        pass
+    vers = {**prev.get("versions", {}), **vers}
+    for b in a.backends.split(","):
+        if base(b) == "ct2":
+            tag = b.split("@")[1] if "@" in b else ""
+            vers["ctranslate2" + (f"@{tag}" if tag and not tag[0].isdigit() else "")] = version("ctranslate2")
     (out_dir / "results.json").write_text(json.dumps({
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
         "settings": {"threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
         "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1", "rss_mb", "rss_std_mb"], "rows": rows}, indent=1))
-    name = lambda e: e.replace("ct2", "CTranslate2").replace("hf", "HF transformers").replace("cpp", "llama.cpp")
+    NAMES = {"cpp": "llama.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
+    name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
     for device in dict.fromkeys(r[0] for r in rows):
         for group in ("int8", "float"):
@@ -256,7 +262,7 @@ data = {}
 for model in a.models.split(","):
     hf_id, rev = MODEL[model]
     data[model] = squad(a.prompts, transformers.AutoTokenizer.from_pretrained(hf_id, revision=rev))
-total = len(plan)
+total = len(rows) + len(plan)
 for device, compute, model, b in plan:
     print(f"loading {b} {model} {compute} on {device}...", flush=True)
     run = BACKENDS[base(b)](model, device, a.threads, compute)
@@ -267,7 +273,7 @@ for device, compute, model, b in plan:
     avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
     texts, ntok, _ = runs[0]
     score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model]))
-    (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n")
+    (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n", encoding="utf-8")
     rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
     rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std))
     print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
