@@ -17,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: repo-makefile, make: true}  # exactly what the benchmark workflow runs: make build-whisper-cpp BACKEND=cpu
           - {name: native-gcc11, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=ON"}
           - {name: arch-armv8.6, cc: gcc, cxx: g++, flags: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16"}
           - {name: native-gcc12, cc: gcc-12, cxx: g++-12, flags: "-DGGML_NATIVE=ON"}
@@ -25,10 +26,15 @@ jobs:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       - name: Machine and compiler
         run: |
           lscpu | grep -E "Model name|Architecture|Flags|Features" | cut -c1-300
           grep -m1 Features /proc/cpuinfo
+          grep -m3 -E "CPU (implementer|part|variant)" /proc/cpuinfo
           gcc --version | head -1
           echo "--- what -mcpu=native resolves to:"
           gcc -mcpu=native -Q --help=target 2>&1 | grep -E "^\s+-m(cpu|arch|tune)=" || true
@@ -41,13 +47,18 @@ jobs:
 
       - name: Build whisper.cpp
         run: |
-          git clone --depth 1 --branch "$REF" https://github.com/ggml-org/whisper.cpp
-          CC=${{ matrix.cc }} CXX=${{ matrix.cxx }} cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release ${{ matrix.flags }} 2>&1 | tee cmake.log
+          if [ "${{ matrix.make }}" = true ]; then
+            make -C competitors/whisper build-whisper-cpp BACKEND=cpu 2>&1 | tee cmake.log
+            ln -s "$PWD/competitors/whisper/whisper.cpp" whisper.cpp
+          else
+            git clone --depth 1 --branch "$REF" https://github.com/ggml-org/whisper.cpp
+            CC=${{ matrix.cc }} CXX=${{ matrix.cxx }} cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release ${{ matrix.flags }} 2>&1 | tee cmake.log
+            cmake --build whisper.cpp/build --config Release -j "$(nproc)" >/dev/null
+          fi
           echo "--- feature probes:"
-          grep -E "HAVE_DOTPROD|HAVE_SVE|HAVE_MATMUL_INT8|GGML_MACHINE_SUPPORTS_(dotprod|i8mm) |ARM detected|Adding CPU backend" cmake.log || true
-          cmake --build whisper.cpp/build --config Release -j "$(nproc)" >/dev/null
+          grep -E "HAVE_DOTPROD|HAVE_SVE|HAVE_MATMUL_INT8|GGML_MACHINE_SUPPORTS_(dotprod|i8mm) |ARM detected|ARM -march|Adding CPU backend" cmake.log || true
           echo "--- compile flags actually used for the ggml cpu backend:"
-          grep -rhoE "(-mcpu=[^ ]+|-march=[^ ]+)" whisper.cpp/build/ggml/src/ggml-cpu/CMakeFiles/ggml-cpu.dir/flags.make | sort -u
+          find whisper.cpp/build -path "*ggml-cpu.dir/flags.make" -exec grep -hoE "(-mcpu=[^ ]+|-march=[^ ]+)" {} \; | sort -u || true
 
       - name: Models and sample
         run: |
