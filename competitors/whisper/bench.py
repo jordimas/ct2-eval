@@ -267,10 +267,8 @@ plan = [p for p in plan if p not in done]
 total = len(rows) + sum(1 if p[3] == 'sherpa' else len(beams) for p in plan) * len(data)
 
 def wins(r, i, n):
-    """Is r the lowest of its peers on column i? Peers: same device, compute type, model and language (at least 2 needed).
-    sherpa-onnx is greedy-only, so it is compared at the highest beam of the run."""
-    beam = lambda x: max(y[4] for y in rows) if x[2] == "sherpa" else x[4]
-    ps = [x for x in rows if x[i] is not None and (x[0], x[1], x[3], x[5], beam(x)) == (r[0], r[1], r[3], r[5], beam(r))]
+    """Is r the lowest of its peers on column i? Peers: same device, compute type, model, beam and language (at least 2 needed)."""
+    ps = [x for x in rows if x[i] is not None and (x[0], x[1], x[3], x[4], x[5]) == (r[0], r[1], r[3], r[4], r[5])]
     return r[i] is not None and len(ps) > 1 and round(r[i], n) == min(round(x[i], n) for x in ps)
 
 
@@ -286,37 +284,36 @@ def report():
     NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
-    for device in dict.fromkeys(r[0] for r in rows):
-        for group in ("int8", "float"):  # grouped by compute class: engines side by side
-            rs = [r for r in rows if r[0] == device and (r[1] == "int8") == (group == "int8")]
-            if not rs:
+    for device, group, beam in dict.fromkeys((r[0], "int8" if r[1] == "int8" else "float", r[4]) for r in rows):  # one table per device, compute class and beam size (sherpa-onnx is greedy-only: beam 1)
+        rs = [r for r in rows if r[0] == device and (r[1] == "int8") == (group == "int8") and r[4] == beam]
+        if not rs:
+            continue
+        body = ""
+        for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
+            grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
+            mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
+
+            def td(r, i):
+                v = f"{r[i]:.{3 if i == 8 else 2}f}"
+                return f"<td class={'acc' if i == 9 else 'win'}>{v}</td>" if wins(r, i, 3) else f"<td>{v}</td>"
+            for k, r in enumerate(grp):
+                std = "" if r[7] is None else format(r[7], ".2f")
+                body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"
+        win = []
+        for beam in dict.fromkeys(r[4] for r in rs):
+            rb = [r for r in rs if r[4] == beam]
+            engines = list(dict.fromkeys(r[2] for r in rb))
+            models = [m for m in dict.fromkeys(r[3] for r in rb) if all(any((r[2], r[3]) == (e, m) for r in rb) for e in engines)]
+            if len(engines) < 2 or not models:
                 continue
-            body = ""
-            for m, beam, lang in dict.fromkeys((r[3], r[4], r[5]) for r in rs):
-                grp = [r for r in rs if (r[3], r[4], r[5]) == (m, beam, lang)]
-                mem = lambda r: "<td></td><td></td>" if r[10] is None else f"<td>{r[10]:.0f}</td><td>{r[11]:.0f}</td>"
 
-                def td(r, i):
-                    v = f"{r[i]:.{3 if i == 8 else 2}f}"
-                    return f"<td class={'acc' if i == 9 else 'win'}>{v}</td>" if wins(r, i, 3) else f"<td>{v}</td>"
-                for k, r in enumerate(grp):
-                    std = "" if r[7] is None else format(r[7], ".2f")
-                    body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"
-            win = []
-            for beam in dict.fromkeys(r[4] for r in rs):
-                rb = [r for r in rs if r[4] == beam]
-                engines = list(dict.fromkeys(r[2] for r in rb))
-                models = [m for m in dict.fromkeys(r[3] for r in rb) if all(any((r[2], r[3]) == (e, m) for r in rb) for e in engines)]
-                if len(engines) < 2 or not models:
-                    continue
-
-                def best(i, n):
-                    v = {e: round(sum(r[i] for r in rb if r[2] == e and r[3] in models) / len(models), n) for e in engines}
-                    top = [e for e in engines if v[e] == min(v.values())]
-                    return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
-                win.append(f"<li><b>Beam {beam}</b> (mean over {', '.join(models)})<ul><li>Fastest, mean RTF: {best(8, 3)}</li><li>Most accurate, mean WER %: {best(9, 2)}</li></ul></li>")
-            win = f"<div class=win-line><b>Winner</b><ul>{''.join(win)}</ul></div>" if win else ""
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>{win}"
+            def best(i, n):
+                v = {e: round(sum(r[i] for r in rb if r[2] == e and r[3] in models) / len(models), n) for e in engines}
+                top = [e for e in engines if v[e] == min(v.values())]
+                return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
+            win.append(f"<li><b>Beam {beam}</b> (mean over {', '.join(models)})<ul><li>Fastest, mean RTF: {best(8, 3)}</li><li>Most accurate, mean WER %: {best(9, 2)}</li></ul></li>")
+        win = f"<div class=win-line><b>Winner</b><ul>{''.join(win)}</ul></div>" if win else ""
+        sections += f"<h2>{device} / {group} / beam {beam}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}div.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>

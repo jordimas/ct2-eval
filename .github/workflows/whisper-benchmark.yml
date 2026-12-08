@@ -14,8 +14,8 @@ on:
         default: "120"
         type: string
       beams:
-        description: Beam sizes, e.g. "5" or "1,5". sherpa-onnx is greedy-only and always reported as beam 1.
-        default: "5"
+        description: Beam sizes, e.g. "5" or "1,5". One table per beam size; sherpa-onnx is greedy-only, so it only appears in the beam 1 table.
+        default: "1,5"
         type: string
       runs:
         description: Timed runs per configuration (average and std reported)
