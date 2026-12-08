@@ -25,7 +25,7 @@ on:
 env:
   CT2_VERSIONS: "4.9.2"
   CT2_NEW_REPO: jordimas/CTranslate2
-  CT2_NEW_RUN: "47766214202"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
+  CT2_NEW_RUN: "47775275544"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
 
 jobs:
   whisper-benchmark:
@@ -115,7 +115,7 @@ jobs:
             ubuntu-22.04-arm) pat='Linux-aarch64' ;;
             ubuntu*) pat='python-wheels-Linux-auto64' ;;
             windows*) pat='python-wheels-Windows-auto64' ;;
-            macos*) pat='macos' ;;
+            macos*) pat="macOS-arm64" ;;  # macos-15 is Apple Silicon
           esac
           # Pick the wheel artifact for this platform from the run; skip the engine when that run has none (e.g. no macOS wheel yet).
           art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1 || true)
