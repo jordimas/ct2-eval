@@ -19,6 +19,8 @@ FLAGS_cpu    = $(if $(ARM_LINUX),-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=$(ARM_ARC
 FLAGS_cuda   = -DGGML_CUDA=1
 FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
 FLAGS_vulkan = -DGGML_VULKAN=1
+# gcc 11 (ubuntu-22.04) miscompiles ggml's repacked q8_0 i8mm kernels on aarch64 (llama.cpp int8 output was garbage; whisper.cpp int8 at beam 1 gave 96% WER). gcc 12+ is correct.
+ENV_cpu      = $(if $(and $(ARM_LINUX),$(shell command -v gcc-12)),CC=gcc-12 CXX=g++-12)
 ENV_hip      = HIPCXX=$(shell hipconfig -l)/clang HIP_PATH=$(shell hipconfig -R)
 
 .DEFAULT_GOAL := help

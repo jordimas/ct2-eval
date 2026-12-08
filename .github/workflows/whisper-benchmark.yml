@@ -74,7 +74,10 @@ jobs:
 
       - name: Build whisper.cpp
         if: steps.cache.outputs.cache-hit != 'true'
-        run: make build-whisper-cpp BACKEND=cpu
+        run: |
+          # ARM Linux: gcc 11 miscompiles ggml's q8_0 i8mm kernels; the Makefile uses gcc-12 when present
+          if [ "$(uname -s)-$(uname -m)" = Linux-aarch64 ]; then sudo apt-get update -qq && sudo apt-get install -y -qq gcc-12 g++-12; fi
+          make build-whisper-cpp BACKEND=cpu
 
       - name: Show whisper.cpp build optimisation
         run: |
