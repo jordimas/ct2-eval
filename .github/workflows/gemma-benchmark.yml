@@ -25,9 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, macos-15]
     permissions:
       contents: read
+    env:
+      PYTHONUTF8: "1"  # Windows defaults to cp1252 and fails on non-ASCII output
     defaults:
       run:
         shell: bash
@@ -42,8 +44,12 @@ jobs:
       - name: Cache key
         id: cpu
         run: |
-          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || uname -m)
+          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || echo "$PROCESSOR_IDENTIFIER $(sysctl -n machdep.cpu.brand_string 2>/dev/null)")
           echo "id=$(echo "$cpu" | cksum | cut -d' ' -f1)-$(uname -m)" >> "$GITHUB_OUTPUT"
+
+      - name: Install make (Windows)
+        if: runner.os == 'Windows'
+        run: choco install make -y --no-progress
 
       - name: Cache llama.cpp build
         id: cache
