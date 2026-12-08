@@ -15,7 +15,11 @@ CT2_WHEEL   ?=
 # BACKEND=cpu|cuda|hip|vulkan; auto-detected when not set.
 BACKEND ?= $(or $(and $(shell command -v nvcc),cuda),$(and $(shell command -v hipcc),hip),$(and $(shell command -v glslc),vulkan),cpu)
 
-FLAGS_cpu    = -DGGML_NATIVE=ON $(if $(filter Darwin,$(shell uname -s)),-DGGML_METAL=OFF)
+# Linux aarch64: -mcpu=native turns SVE on; on 128-bit-SVE CPUs (Neoverse N2, e.g. GitHub's ARM runners) ggml's SVE paths are 2-3x slower than NEON
+# (whisper.cpp encoder measured at 42 s vs 18 s). Build for an explicit baseline without SVE instead. Override ARM_ARCH for older CPUs.
+ARM_ARCH     ?= armv8.6-a+fp16+dotprod+i8mm+bf16
+ARM_LINUX    := $(and $(filter Linux,$(shell uname -s)),$(filter aarch64,$(shell uname -m)))
+FLAGS_cpu    = $(if $(ARM_LINUX),-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=$(ARM_ARCH),-DGGML_NATIVE=ON) $(if $(filter Darwin,$(shell uname -s)),-DGGML_METAL=OFF)
 FLAGS_cuda   = -DGGML_CUDA=1
 FLAGS_hip    = -DGGML_HIP=1 -DAMDGPU_TARGETS=$(shell rocminfo | grep -o 'gfx[0-9a-f]\{4,\}' | sort -u | paste -sd';')
 FLAGS_vulkan = -DGGML_VULKAN=1
