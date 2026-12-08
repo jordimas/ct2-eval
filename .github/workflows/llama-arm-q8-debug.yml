@@ -1,0 +1,54 @@
+name: llama-arm-q8-debug
+
+# gemma benchmark: llama.cpp q8_0 scores F1 = 0.0 on ubuntu-22.04-arm only (x86 and macOS are fine). Print what it generates under several builds/options.
+on:
+  workflow_dispatch:
+
+jobs:
+  q8:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: current-main-flags, cc: gcc, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16", run: ""}
+          - {name: current-main-flags-no-repack, cc: gcc, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16", run: "--no-repack"}
+          - {name: repack-off-at-build, cc: gcc, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16 -DGGML_CPU_REPACK=OFF", run: ""}
+          - {name: native-sve-old-flags, cc: gcc, cmake: "-DGGML_NATIVE=ON", run: ""}
+          - {name: gcc12, cc: gcc-12, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16", run: ""}
+          - {name: armv8.2-dotprod-only, cc: gcc, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod", run: ""}
+    defaults:
+      run:
+        shell: bash
+        working-directory: competitors/gemma
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build llama.cpp
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-12 g++-12
+          make llama.cpp
+          CC=${{ matrix.cc }} CXX=${{ matrix.cc == 'gcc-12' && 'g++-12' || 'g++' }} cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF ${{ matrix.cmake }} >/dev/null
+          cmake --build llama.cpp/build --config Release -j "$(nproc)" >/dev/null
+          llama.cpp/build/bin/llama-completion --version 2>&1 | head -3
+
+      - name: Models
+        run: make llama-cpp-models MODELS=gemma-3-270m
+
+      - name: Generate
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            for q in f16 q8_0; do
+              echo "#### $q"
+              echo '```'
+              for p in "Context: Paris is the capital of France and its largest city. Question: What is the capital of France? Answer:" \
+                       "Context: The Amazon is the largest rainforest on Earth. Question: What is the largest rainforest? Answer:"; do
+                llama.cpp/build/bin/llama-completion -m models/gemma-3-270m-$q.gguf -p "$p" -n 24 --temp 0 -t 2 -c 512 -no-cnv --no-display-prompt --no-warmup -ngl 0 ${{ matrix.run }} 2>/dev/null </dev/null | head -c 300 | tr '\n' ' '
+                echo
+              done
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
