@@ -15,8 +15,8 @@ on:
         type: string
 
 env:
-  CT2_NEW_REPO: jordimas/CTranslate2
-  CT2_NEW_RUN: "47775275544"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
+  CT2_NEW_REPO: OpenNMT/CTranslate2
+  CT2_NEW_RUN: "48267318058"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
 
 jobs:
   gemma-benchmark:
