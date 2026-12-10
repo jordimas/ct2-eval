@@ -227,7 +227,7 @@ ap.add_argument("--compute", default="all", help="all = every compute type each 
 ap.add_argument("--langs", default="en_us")
 ap.add_argument("--seconds", type=int, default=120, help="max audio per language")
 ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")
-ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
+ap.add_argument("--threads", type=int, default=min(2, os.cpu_count() or 2))
 ap.add_argument("--runs", type=int, default=3)
 a = ap.parse_args()
 

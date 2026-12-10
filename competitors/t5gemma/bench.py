@@ -152,7 +152,7 @@ ap.add_argument("--segments", type=int, default=100, help="max segments per lang
 ap.add_argument("--max-len", type=int, default=256, help="max generated tokens per segment")
 ap.add_argument("--batch", type=int, default=1)
 ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")
-ap.add_argument("--threads", type=int, default=(os.cpu_count() or 2) // 2)
+ap.add_argument("--threads", type=int, default=min(2, os.cpu_count() or 2))
 ap.add_argument("--runs", type=int, default=3)
 a = ap.parse_args()
 
