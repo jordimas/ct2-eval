@@ -253,7 +253,7 @@ for d in ["cpu", "cuda", "mps"] if a.device == "all" else [a.device]:
                     plan.append((d, c, m, b))
         else:
             print(f"skipping {b} on {d}: not available")
-hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct", "rss_mb", "rss_std_mb"]
+hdr = ["device", "compute", "backend", "model", "beam", "lang", "mean_s", "std_s", "rtf", "wer_pct", "rss_mb", "rss_std_mb", "threads"]
 prev = out_dir / "results.json"  # resume: keep earlier results and skip what is already done (delete the file to rerun)
 prev_json = json.load(open(prev)) if prev.exists() else {}
 prev_software = prev_json.get("software", {})
@@ -298,7 +298,7 @@ def report():
                 return f"<td class={'acc' if i == 9 else 'win'}>{v}</td>" if wins(r, i, 3) else f"<td>{v}</td>"
             for k, r in enumerate(grp):
                 std = "" if r[7] is None else format(r[7], ".2f")
-                body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"
+                body += f"<tr>{f'<th rowspan={len(grp)}>{m}</th><th rowspan={len(grp)}>{beam}</th>' if k == 0 else ''}<th>{name(r[2])}</th><td>{r[1]}</td><td>{'' if r[12] is None else r[12]}</td>{td(r, 9)}{td(r, 6)}<td>{std}</td>{td(r, 8)}{mem(r)}</tr>"
         win = []
         for beam in dict.fromkeys(r[4] for r in rs):
             rb = [r for r in rs if r[4] == beam]
@@ -313,7 +313,7 @@ def report():
                 return f"all engines tied ({v[top[0]]:.{n}f})" if len(top) == len(engines) else ", ".join(f"{name(e)} ({v[e]:.{n}f})" for e in top)
             win.append(f"<li><b>Beam {beam}</b> (mean over {', '.join(models)})<ul><li>Fastest, mean RTF: {best(8, 3)}</li><li>Most accurate, mean WER %: {best(9, 2)}</li></ul></li>")
         win = f"<div class=win-line><b>Winner</b><ul>{''.join(win)}</ul></div>" if win else ""
-        sections += f"<h2>{device} / {group} / beam {beam}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>{win}"
+        sections += f"<h2>{device} / {group} / beam {beam}</h2><table><tr><th>model</th><th>beam</th><th>engine</th><th>compute</th><th>threads</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>{win}"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Whisper benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}div.win-line{{background:rgba(46,160,67,.2);padding:6px 10px;display:inline-block}}</style>
     <h1>Whisper benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores, {hw['ram_gb']} GB), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
@@ -334,7 +334,7 @@ for device, compute, model, b in plan:
             wer = jiwer.wer([norm(t) for _, t in utts], hyp)
             (out_dir / f"{device}-{compute}-{b}-{model}-b{beam}-{cfg}.txt").write_text("\n".join(hyp) + "\n")
             rows.append((device, compute, b, model, beam, cfg, avg, std, avg / sum(len(load(w)) / 16000 for w, _ in utts), 100 * wer,
-                         statistics.mean(mems), statistics.stdev(mems) if len(mems) > 1 else 0.0))
+                         statistics.mean(mems), statistics.stdev(mems) if len(mems) > 1 else 0.0, a.threads))
             print(f"[{len(rows)}/{total}] {device} {compute} {b} {model} beam={beam} {cfg}: {avg:.2f}±{std:.2f}s RTF {rows[-1][8]:.3f} WER {rows[-1][9]:.2f}% RSS {rows[-1][10]:.0f}±{rows[-1][11]:.0f}MB", flush=True)
     del run
     gc.collect()

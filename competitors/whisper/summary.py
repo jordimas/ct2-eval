@@ -40,11 +40,11 @@ for dev, group, beam in dict.fromkeys((r["device"], "int8" if r["compute"] == "i
     if not rs:
         continue
     print(f"### {dev} / {group} / beam {beam}\n")
-    print("| model | beam | engine | compute | WER % | avg time s | std s | RTF | RSS MB | RSS std MB |\n|---|---|---|---|--:|--:|--:|--:|--:|--:|")
+    print("| model | beam | engine | compute | threads | WER % | avg time s | std s | RTF | RSS MB | RSS std MB |\n|---|---|---|---|--:|--:|--:|--:|--:|--:|--:|")
     for m, b, l in dict.fromkeys((r["model"], r["beam"], r["lang"]) for r in rs):
         grp = [r for r in rs if (r["model"], r["beam"], r["lang"]) == (m, b, l)]
         mem = lambda r: " | " if r.get("rss_mb") is None else f"{r['rss_mb']:.0f} | {r['rss_std_mb']:.0f}"  # older results.json have no memory
         for r in grp:
-            print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} | {mem(r)} |")
+            print(f"| {m} | {b} | {name(r['backend'])} | {r['compute']} | {r.get('threads') or ''} | {f(r, 'wer_pct', 2)} | {f(r, 'mean_s', 2)} | {'' if r.get('std_s') is None else format(r['std_s'], '.2f')} | {f(r, 'rtf', 3)} | {mem(r)} |")
     print(winners(rs))
     print()

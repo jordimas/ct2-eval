@@ -212,11 +212,11 @@ for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
 prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results
-rows = [tuple(r) + (None,) * (11 - len(r)) for r in prev.get("rows", [])]  # older files have no avg_tokens
+rows = [tuple(r) + (None,) * (12 - len(r)) for r in prev.get("rows", [])]  # older files have no avg_tokens
 avg_tokens = lambda v: "" if v is None else f"{v:.1f}"
 done = {(r[0], r[1], r[3], r[2]) for r in rows}
 plan = [p for p in plan if p not in done]
-# row: (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb, avg_tokens)
+# row: (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb, avg_tokens, threads)
 
 
 def wins(r, i, n):
@@ -235,7 +235,7 @@ def report():
     (out_dir / "results.json").write_text(json.dumps({
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
         "settings": {"threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
-        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1", "rss_mb", "rss_std_mb", "avg_tokens"], "rows": rows}, indent=1))
+        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1", "rss_mb", "rss_std_mb", "avg_tokens", "threads"], "rows": rows}, indent=1))
     NAMES = {"cpp": "llama.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
@@ -250,8 +250,8 @@ def report():
                 td = lambda r, i, n: f"<td class={'acc' if i == 7 else 'win'}>{r[i]:.{n}f}</td>" if wins(r, i, n) else f"<td>{r[i]:.{n}f}</td>"
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
-                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td>{td(r, 6, 1)}<td>{avg_tokens(r[10])}</td>{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}<td>{r[8]:.0f}</td><td>{r[9]:.0f}</td></tr>"
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
+                    body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td><td>{'' if r[11] is None else r[11]}</td>{td(r, 6, 1)}<td>{avg_tokens(r[10])}</td>{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}<td>{r[8]:.0f}</td><td>{r[9]:.0f}</td></tr>"
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>threads</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>
     <h1>Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
@@ -276,7 +276,7 @@ for device, compute, model, b in plan:
     score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model]))
     (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n", encoding="utf-8")
     rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
-    rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std, ntok / len(prompts)))  # avg_tokens: generated tokens per prompt, since tokens/s depends on it
+    rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std, ntok / len(prompts), a.threads))  # avg_tokens: generated tokens per prompt, since tokens/s depends on it
     print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
     del run
     gc.collect()
