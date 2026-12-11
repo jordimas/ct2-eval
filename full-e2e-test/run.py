@@ -54,7 +54,6 @@ def child(args):
     if not out_dir.exists():
         subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", cfg["hf"],
                         "--output_dir", str(out_dir), "--quantization", quant,
-                        "--copy_files", "tokenizer.json", "preprocessor_config.json",
                         "--force"], check=True, stdout=subprocess.DEVNULL)
     convert_s = time.time() - t0
     go = task["ct2"](str(out_dir), cfg, data, args.device, args.threads)  # loads model
