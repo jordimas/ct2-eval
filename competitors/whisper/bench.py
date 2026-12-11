@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/168de341b3db6859a9bac1c50a2ef5e3b47647e0/%s/test/0000.parquet"
+FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/parquet-data/%s/test-00000-of-00001.parquet"  # official parquet shard (the old pin on the auto-converted refs/convert/parquet revision was garbage-collected)
 LANG = {"en_us": "en", "es_419": "es"}
 
 
