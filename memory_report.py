@@ -36,6 +36,7 @@ for d in a.dirs:
         rows += [r for r in rs if r.get("rss_mb") is not None]
 
 import statistics as st
+rows = [r for r in rows if r["threads"] != 1]  # 1 thread was the old macOS default (3 cores // 2); the default is 2 threads everywhere now
 groups = {}
 for r in rows:
     groups.setdefault((r["ev"], r["runner"], r["device"], r["compute"], r["model"], r["beam"], r.get("lang"), r["engine"], r["threads"]), []).append(r)
