@@ -3,7 +3,7 @@
     "area": "ct2-rocm",
     "status": "open",
     "title": "float16 produces empty output for pegasus and gptneox",
-    "detail": "CT2 4.9.2 ROCM float16 scores exactly 0.0 (pegasus ROUGE-L, gptneox SQuAD F1) against 14.9 / 14.6 for Hugging Face on CPU. Suggests float16 overflow or NaNs. Needs a CPU run to confirm it is ROCm-specific.",
+    "detail": "Inference, not conversion. Diagnosed with diagnose.py: the same converted weights give the HF reference score with float32 compute on cpu and cuda (gptneox 10.41, pegasus 14.46), but 0.00 with float16 compute on the GPU. Float16 weights run in float32 are also fine. CT2 4.9.2 ROCm float16 kernels on gfx1151 produce empty/garbage output for these models.",
     "commit": "",
     "device": "ROCM (gfx1151)",
     "compute_type": "float16"
@@ -12,7 +12,7 @@
     "area": "ct2-rocm",
     "status": "open",
     "title": "int8_float16 quality drops on several models",
-    "detail": "gpt2 F1 2.8 vs 17.9, gptneox 8.7 vs 14.6, pegasus 7.7 vs 14.9, bloom 45.1 vs 49.1, llama 66.5 vs 72.8. Other models pass, so it is model dependent.",
+    "detail": "Inference, not conversion (diagnose.py): same weights are exact with float32 compute. int8_float16 on the GPU: gpt2 3.5 vs 12.0, gptneox 6.2 vs 10.4, pegasus 10.0 vs 14.5, llama 68.5 vs 73.7, bloom 60.6 vs 75.9 (30-sample runs).",
     "commit": "",
     "device": "ROCM (gfx1151)",
     "compute_type": "int8_float16"
@@ -21,7 +21,7 @@
     "area": "ct2-rocm",
     "status": "open",
     "title": "bloom float16 quality drop",
-    "detail": "SQuAD F1 33.9 vs 49.1 for Hugging Face. int8_float16 is closer (45.1).",
+    "detail": "Inference, not conversion (diagnose.py): float32 compute on cpu and cuda gives 75.87 (= HF); GPU float16 compute gives 56.77 and int8_float16 60.61 on 30 samples.",
     "commit": "",
     "device": "ROCM (gfx1151)",
     "compute_type": "float16"
@@ -205,5 +205,50 @@
     "commit": "",
     "device": "CUDA (Tesla T4)",
     "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-rocm",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16",
+    "title": "GPU float16 also deviates upward, hiding behind PASS",
+    "detail": "gpt2 float16 compute scores 14.78 vs 12.03 and llama 75.54 vs 73.68 (diagnose.py, 30 samples). Passing float16 cases do not match the reference exactly; the 2% tolerance only checks for a drop.",
+    "commit": ""
+  },
+  {
+    "status": "open",
+    "area": "test",
+    "device": "cpu",
+    "compute_type": "float32",
+    "title": "HF and CT2 decode differently for pegasus",
+    "detail": "With float32 compute on the CPU, CT2 scores 14.46 vs 12.35 for HF, so the gap is not precision. HF uses the model's generation_config (e.g. length_penalty), CT2 uses its defaults. Align decoding parameters in the test.",
+    "commit": ""
+  },
+  {
+    "status": "open",
+    "area": "ct2-rocm",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16",
+    "title": "xlmr narrowly fails",
+    "detail": "Spearman 25.57 (float16) and 25.65 (int8_float16) vs 26.46 for HF; just outside the 2-3% tolerance.",
+    "commit": ""
+  },
+  {
+    "status": "fixed",
+    "area": "test",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16",
+    "title": "wav2vec2 input layout",
+    "detail": "CT2 Wav2Vec2.encode needs (batch, 1, time); the harness passed (batch, time) and failed with 'Expected input features to have 3 dimensions'. After the fix both quantizations match HF (WER 3.30).",
+    "commit": "7cdcbd32"
+  },
+  {
+    "status": "note",
+    "area": "note",
+    "device": "all",
+    "compute_type": "all",
+    "title": "Conversion verified fine",
+    "detail": "For gptneox, gpt2, bloom, pegasus and llama (diagnose.py), converted weights run in float32 on cpu and cuda reproduce HF (pegasus aside, see decoding mismatch). Remaining failures come from GPU float16/int8_float16 inference.",
+    "commit": ""
   }
 ]
