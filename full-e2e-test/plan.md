@@ -40,6 +40,20 @@ Add them as registry entries once their converter paths are stable.
 
 ## Usage
 
+On NVIDIA hosts, install the PyTorch wheel matching the driver first. For
+CUDA 12.4, use a virtual environment and run:
+
+    uv venv .venv
+    uv pip install --python .venv/bin/python torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+    uv pip install --python .venv/bin/python -r requirements.txt
+    source .venv/bin/activate
+
+The converter and Transformers versions are pinned together because the
+converter requires the newer `dtype` loading argument. PyTorch 2.6 supports
+loading the legacy checkpoints used by the registry with these Transformers
+versions. Per-case stdout and stderr are saved under `results/`, including
+conversion failures; the JSON report links each case to its log filename.
+
     uv pip install -r requirements.txt
     python run.py --list
     python run.py --quick                       # tiny subset, 1 quantization

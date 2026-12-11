@@ -1,10 +1,11 @@
-ctranslate2
-transformers
-datasets
-torch
+ctranslate2==4.8.5
+transformers==4.57.6
+datasets==3.6.0
+torch==2.6.0
 sacrebleu
 jiwer
 sentencepiece
+sacremoses
 rouge-score
 numpy
 soundfile
@@ -12,4 +13,3 @@ librosa
 scipy
 protobuf
 tiktoken
-sacremoses

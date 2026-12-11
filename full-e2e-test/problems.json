@@ -133,5 +133,77 @@
     "commit": "",
     "device": "ROCM (gfx1151)",
     "compute_type": "all"
+  },
+  {
+    "status": "fixed",
+    "area": "setup",
+    "title": "GPU unavailable inside sandbox",
+    "detail": "Sandbox nvidia-smi failed and exposed no GPU nodes. Approved host execution detected a Tesla T4 (15360 MiB); PyTorch and CTranslate2 both detected the GPU.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "setup",
+    "title": "GPU suite dependencies absent",
+    "detail": "Initial environment lacked torch, transformers, datasets and scoring dependencies. Installed an isolated workspace .venv.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "setup",
+    "title": "Unconstrained PyTorch selected CUDA 13",
+    "detail": "Cancelled the initial installation before execution. Installed PyTorch 2.6.0+cu124 for the host CUDA 12.4 driver.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "setup",
+    "title": "CTranslate2 and Transformers loading API mismatch",
+    "detail": "Transformers 4.46.3 rejected the converter's dtype argument: MarianMTModel.__init__() got an unexpected keyword argument 'dtype'. Pin CTranslate2 4.8.5, Transformers 4.57.6 and PyTorch 2.6.0 together. Marian float16 and int8_float16 subsequently passed on CUDA (BLEU 31.7160 and 31.3841 vs HF 31.8610).",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "test",
+    "title": "Incomplete conversion directories skipped on retry",
+    "detail": "Check for model.bin instead of directory existence before reusing a converted model; failed conversion directories can otherwise suppress retries.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "test",
+    "title": "Failure summaries discarded full child output",
+    "detail": "Each case now saves complete stdout and stderr in results/<model>_<quant>_<device>.log and prints its status immediately. JSON includes the log filename.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "note",
+    "area": "setup",
+    "title": "Workspace disk space constrained",
+    "detail": "Workspace initially had about 16 GiB free. Converted models use work -> /tmp/ct2-e2e-2flsnnsi/work; datasets use /tmp. Inherited HF_HUB_CACHE and HUGGINGFACE_HUB_CACHE override HF_HOME for model downloads.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "note",
+    "area": "execution",
+    "title": "Pull interrupted the active CUDA run",
+    "detail": "Pull initially refused to overwrite local untracked problems.html, which was preserved under results/problems-before-pull.html. Autostash then produced a run.py conflict; newly spawned children failed on conflict markers. Resolved by retaining both upstream converter lookup and local model.bin check. Interrupted results are not a valid complete GPU benchmark; rerun required.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
   }
 ]

@@ -51,7 +51,7 @@ def child(args):
     # 1. convert
     out_dir = WORK / f"{name}-{quant}"
     t0 = time.time()
-    if not out_dir.exists():
+    if not (out_dir / "model.bin").exists():
         subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", cfg["hf"],
                         "--output_dir", str(out_dir), "--quantization", quant,
                         "--force"], check=True, stdout=subprocess.DEVNULL)
@@ -139,11 +139,14 @@ def main():
             if args.hf_device: cmd += ["--hf-device", args.hf_device]
             if args.wait_ref: cmd.append("--wait-ref")
             p = subprocess.run(cmd, capture_output=True, text=True)
+            log = RESULTS / f"{name}_{q}_{args.device}.log"
+            log.write_text(p.stdout + "\n--- stderr ---\n" + p.stderr)
             line = next((l for l in p.stdout.splitlines() if l.startswith("RESULT ")), None)
             converted = any(l.startswith("CONVERT ") for l in p.stdout.splitlines())
             if p.returncode or not line:
                 rows.append(dict(model=name, quant=q, convert="ok" if converted else "FAIL",
-                                 infer="FAIL", status="ERROR", err=p.stderr[-500:]))
+                                 infer="FAIL", status="ERROR", err=p.stderr[-500:], log=log.name))
+                print(f"{name}/{q}: ERROR (see {log})", flush=True)
                 failed += 1
                 continue
             r = json.loads(line[7:])
@@ -156,6 +159,8 @@ def main():
                 baselines[key(name, q, args.device)] = r["score"]
             r["convert"] = r["infer"] = "ok"
             r["status"] = "PASS" if ok else "FAIL"
+            r["log"] = log.name
+            print(f"{name}/{q}: {r['status']} ({r['metric']}={r['score']:.4f}, ref={r['ref']:.4f})", flush=True)
             failed += not ok
             rows.append(r)
 
