@@ -1,0 +1,34 @@
+{
+  "tolerance": {
+    "float32": 0.01, "float16": 0.02, "bfloat16": 0.03,
+    "int8": 0.03, "int8_float16": 0.03, "int8_float32": 0.03, "int16": 0.02
+  },
+  "default_quantizations": {
+    "cpu": ["float32", "int8"],
+    "cuda": ["float16", "int8_float16"]
+  },
+  "models": {
+    "marian":     {"hf": "Helsinki-NLP/opus-mt-en-ca", "task": "translation", "metric": "bleu"},
+    "nllb":       {"hf": "facebook/nllb-200-distilled-600M", "task": "translation", "metric": "bleu", "src": "eng_Latn", "tgt": "cat_Latn"},
+    "m2m100":     {"hf": "facebook/m2m100_418M", "task": "translation", "metric": "bleu", "src": "en", "tgt": "ca"},
+    "mbart":      {"hf": "facebook/mbart-large-50-many-to-many-mmt", "task": "translation", "metric": "bleu", "src": "en_XX", "tgt": "ro_RO", "lang": "ro"},
+    "t5":         {"hf": "google-t5/t5-small", "task": "translation", "metric": "bleu", "prefix": "translate English to German: ", "lang": "de"},
+    "bart":       {"hf": "sshleifer/distilbart-cnn-6-6", "task": "summarization", "metric": "rougeL"},
+    "pegasus":    {"hf": "google/pegasus-xsum", "task": "summarization", "metric": "rougeL"},
+    "whisper":    {"hf": "openai/whisper-tiny", "task": "asr", "metric": "wer"},
+    "wav2vec2":   {"hf": "facebook/wav2vec2-base-960h", "task": "asr", "metric": "wer"},
+    "gpt2":       {"hf": "gpt2", "task": "lm", "metric": "squad_f1"},
+    "opt":        {"hf": "facebook/opt-125m", "task": "lm", "metric": "squad_f1"},
+    "bloom":      {"hf": "bigscience/bloom-560m", "task": "lm", "metric": "squad_f1"},
+    "gptneox":    {"hf": "EleutherAI/pythia-160m", "task": "lm", "metric": "squad_f1"},
+    "falcon":     {"hf": "tiiuae/falcon-rw-1b", "task": "lm", "metric": "squad_f1"},
+    "llama":      {"hf": "TinyLlama/TinyLlama-1.1B-Chat-v1.0", "task": "lm", "metric": "squad_f1"},
+    "qwen2":      {"hf": "Qwen/Qwen2.5-0.5B", "task": "lm", "metric": "squad_f1"},
+    "mistral":    {"hf": "mistralai/Mistral-7B-v0.1", "task": "lm", "metric": "squad_f1", "big": true},
+    "phi":        {"hf": "microsoft/phi-2", "task": "lm", "metric": "squad_f1", "big": true},
+    "gemma":      {"hf": "google/gemma-2b", "task": "lm", "metric": "squad_f1", "big": true},
+    "bert":       {"hf": "bert-base-uncased", "task": "encoder", "metric": "spearman"},
+    "distilbert": {"hf": "distilbert-base-uncased", "task": "encoder", "metric": "spearman"},
+    "xlmr":       {"hf": "xlm-roberta-base", "task": "encoder", "metric": "spearman"}
+  }
+}

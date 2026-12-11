@@ -1,0 +1,12 @@
+ctranslate2
+transformers
+datasets
+torch
+sacrebleu
+jiwer
+sentencepiece
+rouge-score
+numpy
+soundfile
+librosa
+scipy

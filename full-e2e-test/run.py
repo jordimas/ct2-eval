@@ -1,0 +1,183 @@
+"""CTranslate2 full end-to-end test. See plan.md.
+
+Parent mode: spawns one fresh child process per (model, quantization).
+Child mode (--child name:quant): convert, run, score, print a JSON line.
+"""
+import argparse
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from models import DEFAULT_QUANT, MODELS, TOLERANCE
+from tasks import METRICS, SEED, TASKS
+
+HERE = Path(__file__).resolve().parent
+WORK = HERE / "work"
+RESULTS = HERE / "results"
+BASELINES = HERE / "baselines.json"
+
+
+def detect_platform(device):
+    """ROCM | CUDA | cpu_intel | cpu_arm (MPS only via --platform: CT2 itself runs on CPU there)."""
+    import platform, shutil
+    if device == "cuda":
+        rocm = shutil.which("rocminfo") and not shutil.which("nvidia-smi")
+        return "ROCM" if rocm else "CUDA"
+    return "cpu_arm" if platform.machine().lower() in ("arm64", "aarch64") else "cpu_intel"
+
+
+def key(name, quant, device):
+    return f"{name}/{quant}/{device}"
+
+
+def passes(higher, score, ref, tol):
+    return score >= ref * (1 - tol) if higher else score <= ref * (1 + tol)
+
+
+def child(args):
+    import random
+    import numpy as np
+    random.seed(SEED); np.random.seed(SEED)
+    name, quant = args.child.split(":")
+    cfg, task = MODELS[name], TASKS[MODELS[name]["task"]]
+    scorer, higher = METRICS[cfg["metric"]]
+    n = args.n or (8 if args.quick else args.num_samples)
+    data = task["load"](cfg, n)
+
+    # 1. convert
+    out_dir = WORK / f"{name}-{quant}"
+    t0 = time.time()
+    if not out_dir.exists():
+        subprocess.run(["ct2-transformers-converter", "--model", cfg["hf"],
+                        "--output_dir", str(out_dir), "--quantization", quant,
+                        "--copy_files", "tokenizer.json", "preprocessor_config.json",
+                        "--force"], check=True, stdout=subprocess.DEVNULL)
+    convert_s = time.time() - t0
+    go = task["ct2"](str(out_dir), cfg, data, args.device, args.threads)  # loads model
+    print("CONVERT " + json.dumps(dict(convert_s=convert_s)), flush=True)
+
+    # 2. HF reference (cached per model/device/n)
+    hf_dev = args.hf_device or args.device
+    ref_file = WORK / f"hfref-{name}-{hf_dev}-{n}.json"
+    if args.wait_ref:
+        for _ in range(720):  # up to 1 h
+            if ref_file.exists():
+                break
+            time.sleep(5)
+    if ref_file.exists():
+        ref = json.loads(ref_file.read_text())
+        if "error" in ref:
+            raise SystemExit(f"HF reference failed: {ref['error']}")
+        ref_score = ref["score"]
+        hf_out = None
+    else:
+        hf_out = task["hf"](cfg, data, hf_dev)
+        ref_score = scorer(hf_out, data, hf_out)
+        ref_file.write_text(json.dumps({"score": ref_score}))
+
+    # 3. CT2 run: warm-up, then timed runs
+    outs = go()
+    times = []
+    for _ in range(args.runs):
+        t = time.time(); outs = go(); times.append(time.time() - t)
+    score = scorer(outs, data, hf_out)
+    print("RESULT " + json.dumps(dict(
+        model=name, quant=quant, device=args.device, metric=cfg["metric"],
+        score=score, ref=ref_score, higher=higher, n=n,
+        items_per_s=len(data[next(iter(data))]) / statistics.median(times),
+        convert_s=convert_s)))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    ap.add_argument("--only", default="", help="comma-separated model names")
+    ap.add_argument("--quant", default="", help="comma-separated, overrides defaults")
+    ap.add_argument("--include-big", action="store_true", help="7B-class models")
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--num-samples", type=int, default=100)
+    ap.add_argument("--n", type=int, default=0)
+    ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--update-baselines", action="store_true")
+    ap.add_argument("--platform", choices=["ROCM", "CUDA", "cpu_intel", "cpu_arm", "MPS"],
+                    help="label for the result file (default: auto-detected)")
+    ap.add_argument("--hf-device", default="", choices=["", "cpu", "cuda", "mps"],
+                    help="device for the HF reference (default: same as --device)")
+    ap.add_argument("--wait-ref", action="store_true",
+                    help="wait for hf_baseline.py (running in parallel) to produce the HF reference")
+    ap.add_argument("--child")
+    args = ap.parse_args()
+    WORK.mkdir(exist_ok=True); RESULTS.mkdir(exist_ok=True)
+
+    if args.list:
+        for k, v in MODELS.items():
+            print(f"{k:12} {v['task']:14} {v['hf']}")
+        return
+    if args.child:
+        return child(args)
+
+    names = [x for x in args.only.split(",") if x] or list(MODELS)
+    quants = [q for q in args.quant.split(",") if q] or \
+        (DEFAULT_QUANT[args.device])
+    if args.quick:
+        quants = quants[:1]
+    baselines = json.loads(BASELINES.read_text()) if BASELINES.exists() else {}
+    rows, failed = [], 0
+    for name in names:
+        if MODELS[name].get("big") and not args.include_big and not args.only:
+            continue
+        for q in quants:
+            cmd = [sys.executable, __file__, "--child", f"{name}:{q}",
+                   "--device", args.device, "--threads", str(args.threads),
+                   "--runs", str(args.runs), "--num-samples", str(args.num_samples)]
+            if args.quick: cmd.append("--quick")
+            if args.hf_device: cmd += ["--hf-device", args.hf_device]
+            if args.wait_ref: cmd.append("--wait-ref")
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            line = next((l for l in p.stdout.splitlines() if l.startswith("RESULT ")), None)
+            converted = any(l.startswith("CONVERT ") for l in p.stdout.splitlines())
+            if p.returncode or not line:
+                rows.append(dict(model=name, quant=q, convert="ok" if converted else "FAIL",
+                                 infer="FAIL", status="ERROR", err=p.stderr[-500:]))
+                failed += 1
+                continue
+            r = json.loads(line[7:])
+            tol = TOLERANCE[q]
+            ok = passes(r["higher"], r["score"], r["ref"], tol)
+            base = baselines.get(key(name, q, args.device))
+            if base is not None:
+                ok &= passes(r["higher"], r["score"], base, tol)
+            if args.update_baselines:
+                baselines[key(name, q, args.device)] = r["score"]
+            r["convert"] = r["infer"] = "ok"
+            r["status"] = "PASS" if ok else "FAIL"
+            failed += not ok
+            rows.append(r)
+
+    if args.update_baselines:
+        BASELINES.write_text(json.dumps(baselines, indent=2, sort_keys=True))
+    import ctranslate2
+    plat = args.platform or detect_platform(args.device)
+    out = RESULTS / f"ct2_{ctranslate2.__version__}_{plat}.json"
+    for r in rows:
+        r["device"] = args.device
+    # merge with earlier runs of the same CT2 version (e.g. cpu then cuda)
+    old = json.loads(out.read_text()) if out.exists() else []
+    k = lambda r: (r["model"], r["quant"], r["device"])
+    new = {k(r) for r in rows}
+    merged = [r for r in old if k(r) not in new] + rows
+    out.write_text(json.dumps(merged, indent=2))
+    from report import render
+    page = render(out)
+    print(f"\n{failed} failed; results: {out} and {page}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

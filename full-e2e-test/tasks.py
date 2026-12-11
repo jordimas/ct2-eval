@@ -1,0 +1,350 @@
+"""Per-task data loading, CT2 inference, HF reference inference and scoring.
+
+Each task exposes:
+  load(cfg, n)                          -> data
+  run_ct2(model_dir, cfg, data, dev, threads) -> outputs
+  run_hf(cfg, data, dev)                -> outputs
+  score(outputs, data, hf_outputs)      -> float
+  HIGHER_IS_BETTER, METRIC
+"""
+import math
+import os
+import re
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+FLORES = ROOT / "release"
+SEED = 1234
+
+
+def _lines(path, n):
+    with open(path, encoding="utf-8") as f:
+        return [l.rstrip("\n") for l in f][:n]
+
+
+def _tok(cfg):
+    from transformers import AutoTokenizer
+    return AutoTokenizer.from_pretrained(cfg["hf"])
+
+
+# ---------------------------------------------------------------- translation
+def translation_load(cfg, n):
+    lang = cfg.get("lang", "ca")
+    if lang == "ca":  # FLORES-200 eng->cat, shipped in release/
+        return dict(src=_lines(FLORES / "flores200.eng", n),
+                    ref=_lines(FLORES / "flores200.cat", n))
+    from datasets import load_dataset
+    name = {"de": "wmt14", "ro": "wmt16"}[lang]
+    ds = load_dataset(name, f"{lang}-en", split=f"validation[:{n}]")
+    return dict(src=[r["translation"]["en"] for r in ds],
+                ref=[r["translation"][lang] for r in ds])
+
+
+def _prep_translation(cfg, tok):
+    if "src" in cfg and hasattr(tok, "src_lang"):
+        tok.src_lang = cfg["src"]
+    prefix = cfg.get("prefix", "")
+    return lambda s: tok.convert_ids_to_tokens(tok.encode(prefix + s))
+
+
+def _tgt_token(cfg, tok):
+    if "tgt" not in cfg:
+        return None
+    if cfg["hf"].startswith("facebook/m2m100"):
+        return tok.get_lang_token(cfg["tgt"])
+    return cfg["tgt"]
+
+
+def translation_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    tok = _tok(cfg)
+    enc = _prep_translation(cfg, tok)
+    tr = ctranslate2.Translator(model_dir, device=dev, intra_threads=threads)
+    tgt = _tgt_token(cfg, tok)
+    toks = [enc(s) for s in data["src"]]
+    kw = dict(beam_size=4, max_batch_size=32, max_decoding_length=256)
+    if tgt:
+        kw["target_prefix"] = [[tgt]] * len(toks)
+
+    def go():
+        res = tr.translate_batch(toks, **kw)
+        outs = []
+        for r in res:
+            h = r.hypotheses[0]
+            if tgt and h and h[0] == tgt:
+                h = h[1:]
+            outs.append(tok.decode(tok.convert_tokens_to_ids(h), skip_special_tokens=True))
+        return outs
+    return go
+
+
+def translation_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoModelForSeq2SeqLM
+    tok = _tok(cfg)
+    if "src" in cfg and hasattr(tok, "src_lang"):
+        tok.src_lang = cfg["src"]
+    m = AutoModelForSeq2SeqLM.from_pretrained(cfg["hf"]).to(dev).eval()
+    tgt = _tgt_token(cfg, tok)
+    kw = dict(num_beams=4, max_new_tokens=256)
+    if tgt:
+        kw["forced_bos_token_id"] = tok.convert_tokens_to_ids(tgt)
+    outs = []
+    for i in range(0, len(data["src"]), 16):
+        b = [cfg.get("prefix", "") + s for s in data["src"][i:i + 16]]
+        x = tok(b, return_tensors="pt", padding=True).to(dev)
+        with torch.no_grad():
+            y = m.generate(**x, **kw)
+        outs += tok.batch_decode(y, skip_special_tokens=True)
+    return outs
+
+
+def score_bleu(outs, data, hf):
+    import sacrebleu
+    return sacrebleu.corpus_bleu(outs, [data["ref"]]).score
+
+
+def score_chrf(outs, data, hf):
+    import sacrebleu
+    return sacrebleu.corpus_chrf(outs, [data["ref"]]).score
+
+
+# -------------------------------------------------------------- summarization
+def summ_load(cfg, n):
+    from datasets import load_dataset
+    ds = load_dataset("cnn_dailymail", "3.0.0", split=f"test[:{n}]")
+    return dict(src=[r["article"] for r in ds], ref=[r["highlights"] for r in ds])
+
+
+def summ_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    tok = _tok(cfg)
+    tr = ctranslate2.Translator(model_dir, device=dev, intra_threads=threads)
+    toks = [tok.convert_ids_to_tokens(tok.encode(s, truncation=True, max_length=512))
+            for s in data["src"]]
+
+    def go():
+        res = tr.translate_batch(toks, beam_size=4, max_batch_size=8,
+                                 max_decoding_length=128)
+        return [tok.decode(tok.convert_tokens_to_ids(r.hypotheses[0]),
+                           skip_special_tokens=True) for r in res]
+    return go
+
+
+def summ_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoModelForSeq2SeqLM
+    tok = _tok(cfg)
+    m = AutoModelForSeq2SeqLM.from_pretrained(cfg["hf"]).to(dev).eval()
+    outs = []
+    for i in range(0, len(data["src"]), 8):
+        x = tok(data["src"][i:i + 8], return_tensors="pt", padding=True,
+                truncation=True, max_length=512).to(dev)
+        with torch.no_grad():
+            y = m.generate(**x, num_beams=4, max_new_tokens=128)
+        outs += tok.batch_decode(y, skip_special_tokens=True)
+    return outs
+
+
+def score_rougeL(outs, data, hf):
+    from rouge_score import rouge_scorer
+    sc = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=True)
+    return 100 * float(np.mean([sc.score(r, o)["rougeL"].fmeasure
+                                for r, o in zip(data["ref"], outs)]))
+
+
+# ------------------------------------------------------------------------ ASR
+def _norm(s):
+    return re.sub(r"[^a-z' ]", "", s.lower()).strip()
+
+
+def asr_load(cfg, n):
+    from datasets import load_dataset
+    ds = load_dataset("hf-internal-testing/librispeech_asr_dummy", "clean",
+                      split=f"validation[:{n}]")
+    return dict(audio=[r["audio"]["array"].astype(np.float32) for r in ds],
+                ref=[_norm(r["text"]) for r in ds])
+
+
+def asr_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    from transformers import AutoProcessor
+    proc = AutoProcessor.from_pretrained(cfg["hf"])
+    if "whisper" in cfg["hf"]:
+        model = ctranslate2.models.Whisper(model_dir, device=dev, intra_threads=threads)
+        prompt = proc.tokenizer.convert_tokens_to_ids(
+            ["<|startoftranscript|>", "<|en|>", "<|transcribe|>", "<|notimestamps|>"])
+
+        def go():
+            outs = []
+            for a in data["audio"]:
+                f = proc(a, sampling_rate=16000, return_tensors="np").input_features
+                r = model.generate(ctranslate2.StorageView.from_array(f), [prompt],
+                                   beam_size=4)[0]
+                outs.append(_norm(proc.decode(r.sequences_ids[0], skip_special_tokens=True)))
+            return outs
+        return go
+    # wav2vec2 (CTC): argmax over encoder logits, then CTC collapse via processor
+    model = ctranslate2.models.Wav2Vec2(model_dir, device=dev, intra_threads=threads)
+
+    def go():
+        outs = []
+        for a in data["audio"]:
+            x = proc(a, sampling_rate=16000, return_tensors="np").input_values
+            logits = np.array(model.encode(ctranslate2.StorageView.from_array(x)))
+            outs.append(_norm(proc.batch_decode(logits.argmax(-1))[0]))
+        return outs
+    return go
+
+
+def asr_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoProcessor, pipeline
+    p = pipeline("automatic-speech-recognition", model=cfg["hf"],
+                 device=0 if dev == "cuda" else -1,
+                 generate_kwargs={"num_beams": 4} if "whisper" in cfg["hf"] else {})
+    return [_norm(p({"array": a, "sampling_rate": 16000})["text"]) for a in data["audio"]]
+
+
+def score_wer(outs, data, hf):
+    import jiwer
+    return 100 * jiwer.wer(data["ref"], outs)
+
+
+# ------------------------------------------- LM: few-shot extractive QA (SQuAD)
+def _qa_prompt(ctx, q):
+    return f"Context: {ctx}\nQuestion: {q}\nAnswer:"
+
+
+def lm_load(cfg, n):
+    from datasets import load_dataset
+    shots = load_dataset("squad", split="train[:200]")
+    shots = sorted(shots, key=lambda r: len(r["context"]))[:2]  # short, fixed
+    head = "".join(_qa_prompt(r["context"], r["question"]) + " "
+                   + r["answers"]["text"][0] + "\n\n" for r in shots)
+    ds = load_dataset("squad", split=f"validation[:{n}]")
+    return dict(prompt=[head + _qa_prompt(r["context"], r["question"]) for r in ds],
+                answers=[r["answers"]["text"] for r in ds])
+
+
+def _first_line(t):
+    return t.strip().split("\n")[0].strip()
+
+
+def lm_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    tok = _tok(cfg)
+    g = ctranslate2.Generator(model_dir, device=dev, intra_threads=threads)
+    toks = [tok.convert_ids_to_tokens(tok.encode(p)[-1500:]) for p in data["prompt"]]
+
+    def go():
+        res = g.generate_batch(toks, max_length=16, sampling_topk=1,
+                               include_prompt_in_result=False, max_batch_size=4)
+        return [_first_line(tok.decode(r.sequences_ids[0], skip_special_tokens=True))
+                for r in res]
+    return go
+
+
+def lm_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoModelForCausalLM
+    tok = _tok(cfg)
+    m = AutoModelForCausalLM.from_pretrained(cfg["hf"], torch_dtype=torch.float32).to(dev).eval()
+    outs = []
+    for p in data["prompt"]:
+        x = torch.tensor([tok.encode(p)[-1500:]], device=dev)
+        with torch.no_grad():
+            y = m.generate(x, do_sample=False, max_new_tokens=16,
+                           pad_token_id=tok.eos_token_id)
+        outs.append(_first_line(tok.decode(y[0, x.shape[1]:], skip_special_tokens=True)))
+    return outs
+
+
+def _qa_norm(s):
+    import string
+    s = "".join(c for c in s.lower() if c not in string.punctuation)
+    return [w for w in s.split() if w not in ("a", "an", "the")]
+
+
+def _f1(pred, gold):
+    from collections import Counter
+    p, g = _qa_norm(pred), _qa_norm(gold)
+    common = sum((Counter(p) & Counter(g)).values())
+    if not common:
+        return float(p == g)
+    pr, rc = common / len(p), common / len(g)
+    return 2 * pr * rc / (pr + rc)
+
+
+def score_squad_f1(outs, data, hf):
+    return 100 * float(np.mean([max(_f1(o, g) for g in gs)
+                                for o, gs in zip(outs, data["answers"])]))
+
+
+# ------------------------------------------- encoder: semantic similarity (STS-B)
+def enc_load(cfg, n):
+    from datasets import load_dataset
+    ds = load_dataset("mteb/stsbenchmark-sts", split=f"test[:{n}]")
+    return dict(src=[r["sentence1"] for r in ds] + [r["sentence2"] for r in ds],
+                gold=[r["score"] for r in ds])
+
+
+def _pool(h, lens):
+    return np.stack([h[i, :l].mean(0) for i, l in enumerate(lens)])
+
+
+def enc_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    tok = _tok(cfg)
+    enc = ctranslate2.Encoder(model_dir, device=dev, intra_threads=threads)
+    ids = [tok.convert_ids_to_tokens(tok.encode(s, truncation=True, max_length=128))
+           for s in data["src"]]
+
+    def go():
+        outs = []
+        for i in range(0, len(ids), 16):
+            b = ids[i:i + 16]
+            h = np.array(enc.forward_batch(b).last_hidden_state)
+            outs.append(_pool(h, [len(x) for x in b]))
+        return np.concatenate(outs)
+    return go
+
+
+def enc_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoModel
+    tok = _tok(cfg)
+    m = AutoModel.from_pretrained(cfg["hf"]).to(dev).eval()
+    outs = []
+    for s in data["src"]:
+        x = tok(s, return_tensors="pt", truncation=True, max_length=128).to(dev)
+        with torch.no_grad():
+            outs.append(m(**x).last_hidden_state[0].mean(0).float().cpu().numpy())
+    return np.stack(outs)
+
+
+def score_spearman(outs, data, hf):
+    from scipy.stats import spearmanr
+    e = np.asarray(outs)
+    k = len(data["gold"])
+    a, b = e[:k], e[k:]
+    cos = (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1))
+    return 100 * float(spearmanr(cos, data["gold"]).correlation)
+
+
+# metric name (as used in models.json) -> (scorer, higher_is_better)
+METRICS = {
+    "bleu": (score_bleu, True), "chrf": (score_chrf, True),
+    "rougeL": (score_rougeL, True), "wer": (score_wer, False),
+    "squad_f1": (score_squad_f1, True), "spearman": (score_spearman, True),
+}
+
+TASKS = {
+    "translation":   dict(load=translation_load, ct2=translation_run_ct2, hf=translation_run_hf),
+    "summarization": dict(load=summ_load, ct2=summ_run_ct2, hf=summ_run_hf),
+    "asr":           dict(load=asr_load, ct2=asr_run_ct2, hf=asr_run_hf),
+    "lm":            dict(load=lm_load, ct2=lm_run_ct2, hf=lm_run_hf),
+    "encoder":       dict(load=enc_load, ct2=enc_run_ct2, hf=enc_run_hf),
+}
