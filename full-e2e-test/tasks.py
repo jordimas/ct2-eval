@@ -196,6 +196,7 @@ def asr_run_ct2(model_dir, cfg, data, dev, threads):
         outs = []
         for a in data["audio"]:
             x = proc(a, sampling_rate=16000, return_tensors="np").input_values
+            x = x[:, None, :]  # CT2 Wav2Vec2 expects (batch, 1, time)
             logits = _to_np(model.encode(ctranslate2.StorageView.from_array(x)))
             outs.append(_norm(proc.batch_decode(logits.argmax(-1))[0]))
         return outs
