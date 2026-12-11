@@ -196,7 +196,7 @@ def asr_run_ct2(model_dir, cfg, data, dev, threads):
         outs = []
         for a in data["audio"]:
             x = proc(a, sampling_rate=16000, return_tensors="np").input_values
-            logits = np.array(model.encode(ctranslate2.StorageView.from_array(x)))
+            logits = _to_np(model.encode(ctranslate2.StorageView.from_array(x)))
             outs.append(_norm(proc.batch_decode(logits.argmax(-1))[0]))
         return outs
     return go
@@ -294,6 +294,14 @@ def enc_load(cfg, n):
                 gold=[r["score"] for r in ds])
 
 
+def _to_np(sv):
+    """StorageView (possibly on GPU / float16) -> float32 numpy."""
+    import ctranslate2
+    if sv.device != "cpu":
+        sv = sv.to_device(ctranslate2.Device.cpu)
+    return np.array(sv).astype(np.float32)
+
+
 def _pool(h, lens):
     return np.stack([h[i, :l].mean(0) for i, l in enumerate(lens)])
 
@@ -309,7 +317,7 @@ def enc_run_ct2(model_dir, cfg, data, dev, threads):
         outs = []
         for i in range(0, len(ids), 16):
             b = ids[i:i + 16]
-            h = np.array(enc.forward_batch(b).last_hidden_state)
+            h = _to_np(enc.forward_batch(b).last_hidden_state)
             outs.append(_pool(h, [len(x) for x in b]))
         return np.concatenate(outs)
     return go
