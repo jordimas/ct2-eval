@@ -1,32 +1,137 @@
 [
-  {"area": "ct2-rocm", "status": "open", "title": "float16 produces empty output for pegasus and gptneox",
-   "detail": "CT2 4.9.2 ROCM float16 scores exactly 0.0 (pegasus ROUGE-L, gptneox SQuAD F1) against 14.9 / 14.6 for Hugging Face on CPU. Suggests float16 overflow or NaNs. Needs a CPU run to confirm it is ROCm-specific.", "commit": ""},
-  {"area": "ct2-rocm", "status": "open", "title": "int8_float16 quality drops on several models",
-   "detail": "gpt2 F1 2.8 vs 17.9, gptneox 8.7 vs 14.6, pegasus 7.7 vs 14.9, bloom 45.1 vs 49.1, llama 66.5 vs 72.8. Other models pass, so it is model dependent.", "commit": ""},
-  {"area": "ct2-rocm", "status": "open", "title": "bloom float16 quality drop",
-   "detail": "SQuAD F1 33.9 vs 49.1 for Hugging Face. int8_float16 is closer (45.1).", "commit": ""},
-  {"area": "test", "status": "open", "title": "Tolerance too tight for small samples",
-   "detail": "mbart float16 (BLEU 22.7 vs 23.5) and whisper int8_float16 (WER 12.0 vs 11.0) fail the 2-3% relative tolerance with n=100. Likely sampling noise; consider a wider tolerance for WER or more samples.", "commit": ""},
-  {"area": "test", "status": "open", "title": "Results are written only when the whole run ends",
-   "detail": "run.py gives no per-case PASS/FAIL while running; failures are only visible at the end or by running a case by hand with --child. Write the JSON after each case.", "commit": ""},
-  {"area": "test", "status": "open", "title": "HF reference runs on CPU only",
-   "detail": "No ROCm PyTorch is installed (existing venvs have CUDA builds, cuda.is_available() is False), so CT2 on GPU is compared with HF on CPU.", "commit": ""},
-  {"area": "test", "status": "fixed", "title": "Converter not found without an activated venv",
-   "detail": "ct2-transformers-converter was looked up on PATH; 12 cases failed with FileNotFoundError.", "commit": "8dc2805f"},
-  {"area": "test", "status": "fixed", "title": "Legacy dataset ids no longer resolve",
-   "detail": "wmt14, wmt16, cnn_dailymail and squad raised HfUriError; now wmt/wmt14, wmt/wmt16, abisee/cnn_dailymail, rajpurkar/squad. 22 cases failed.", "commit": "8dc2805f"},
-  {"area": "test", "status": "fixed", "title": "Audio decoding required torchcodec",
-   "detail": "LibriSpeech is now decoded with soundfile (Audio(decode=False)). 4 cases failed.", "commit": "8dc2805f"},
-  {"area": "test", "status": "fixed", "title": "mBART tokenizer needs protobuf and tiktoken",
-   "detail": "HF reference for mbart failed with 'tiktoken is required'. Added protobuf, tiktoken, sacremoses to requirements.", "commit": "35cfb81d"},
-  {"area": "test", "status": "fixed", "title": "--copy_files broke conversion",
-   "detail": "The converter fails when tokenizer.json or preprocessor_config.json is missing (e.g. Marian). The flag was not needed because tokenizers come from the Hub.", "commit": "97f9d62c"},
-  {"area": "ct2-converter", "status": "fixed", "title": "wav2vec2-base-960h cannot be converted",
-   "detail": "AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'. The CT2 converter only supports the layer-norm variant. Switched to facebook/wav2vec2-large-960h-lv60-self (HF WER 3.3).", "commit": "c973ce77"},
-  {"area": "test", "status": "fixed", "title": "GPU StorageView read directly by numpy",
-   "detail": "Encoder and wav2vec2 outputs on GPU gave a 0-d array (IndexError); now copied to CPU and cast to float32. 6 encoder cases failed.", "commit": "6eec89d0"},
-  {"area": "note", "status": "note", "title": "mBART-50 has no Catalan",
-   "detail": "mbart is evaluated English to Romanian (WMT16) instead of the FLORES English to Catalan used by the other translation models.", "commit": ""},
-  {"area": "note", "status": "note", "title": "Harmless warnings in logs",
-   "detail": "HF 'max_new_tokens and max_length both set', the ROCm 'Signal ... time stamps may be invalid' message, and 'MISSING params' when converting wav2vec2 large. They end up as the last stderr line of failed cases, which hid the real error in the error summaries.", "commit": ""}
+  {
+    "area": "ct2-rocm",
+    "status": "open",
+    "title": "float16 produces empty output for pegasus and gptneox",
+    "detail": "CT2 4.9.2 ROCM float16 scores exactly 0.0 (pegasus ROUGE-L, gptneox SQuAD F1) against 14.9 / 14.6 for Hugging Face on CPU. Suggests float16 overflow or NaNs. Needs a CPU run to confirm it is ROCm-specific.",
+    "commit": "",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16"
+  },
+  {
+    "area": "ct2-rocm",
+    "status": "open",
+    "title": "int8_float16 quality drops on several models",
+    "detail": "gpt2 F1 2.8 vs 17.9, gptneox 8.7 vs 14.6, pegasus 7.7 vs 14.9, bloom 45.1 vs 49.1, llama 66.5 vs 72.8. Other models pass, so it is model dependent.",
+    "commit": "",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "int8_float16"
+  },
+  {
+    "area": "ct2-rocm",
+    "status": "open",
+    "title": "bloom float16 quality drop",
+    "detail": "SQuAD F1 33.9 vs 49.1 for Hugging Face. int8_float16 is closer (45.1).",
+    "commit": "",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16"
+  },
+  {
+    "area": "test",
+    "status": "open",
+    "title": "Tolerance too tight for small samples",
+    "detail": "mbart float16 (BLEU 22.7 vs 23.5) and whisper int8_float16 (WER 12.0 vs 11.0) fail the 2-3% relative tolerance with n=100. Likely sampling noise; consider a wider tolerance for WER or more samples.",
+    "commit": "",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "test",
+    "status": "open",
+    "title": "Results are written only when the whole run ends",
+    "detail": "run.py gives no per-case PASS/FAIL while running; failures are only visible at the end or by running a case by hand with --child. Write the JSON after each case.",
+    "commit": "",
+    "device": "all",
+    "compute_type": "all"
+  },
+  {
+    "area": "test",
+    "status": "open",
+    "title": "HF reference runs on CPU only",
+    "detail": "No ROCm PyTorch is installed (existing venvs have CUDA builds, cuda.is_available() is False), so CT2 on GPU is compared with HF on CPU.",
+    "commit": "",
+    "device": "cpu (HF reference)",
+    "compute_type": "float32"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "Converter not found without an activated venv",
+    "detail": "ct2-transformers-converter was looked up on PATH; 12 cases failed with FileNotFoundError.",
+    "commit": "8dc2805f",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "Legacy dataset ids no longer resolve",
+    "detail": "wmt14, wmt16, cnn_dailymail and squad raised HfUriError; now wmt/wmt14, wmt/wmt16, abisee/cnn_dailymail, rajpurkar/squad. 22 cases failed.",
+    "commit": "8dc2805f",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "Audio decoding required torchcodec",
+    "detail": "LibriSpeech is now decoded with soundfile (Audio(decode=False)). 4 cases failed.",
+    "commit": "8dc2805f",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "mBART tokenizer needs protobuf and tiktoken",
+    "detail": "HF reference for mbart failed with 'tiktoken is required'. Added protobuf, tiktoken, sacremoses to requirements.",
+    "commit": "35cfb81d",
+    "device": "cpu (HF reference)",
+    "compute_type": "float32"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "--copy_files broke conversion",
+    "detail": "The converter fails when tokenizer.json or preprocessor_config.json is missing (e.g. Marian). The flag was not needed because tokenizers come from the Hub.",
+    "commit": "97f9d62c",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "ct2-converter",
+    "status": "fixed",
+    "title": "wav2vec2-base-960h cannot be converted",
+    "detail": "AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'. The CT2 converter only supports the layer-norm variant. Switched to facebook/wav2vec2-large-960h-lv60-self (HF WER 3.3).",
+    "commit": "c973ce77",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "test",
+    "status": "fixed",
+    "title": "GPU StorageView read directly by numpy",
+    "detail": "Encoder and wav2vec2 outputs on GPU gave a 0-d array (IndexError); now copied to CPU and cast to float32. 6 encoder cases failed.",
+    "commit": "6eec89d0",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "area": "note",
+    "status": "note",
+    "title": "mBART-50 has no Catalan",
+    "detail": "mbart is evaluated English to Romanian (WMT16) instead of the FLORES English to Catalan used by the other translation models.",
+    "commit": "",
+    "device": "all",
+    "compute_type": "all"
+  },
+  {
+    "area": "note",
+    "status": "note",
+    "title": "Harmless warnings in logs",
+    "detail": "HF 'max_new_tokens and max_length both set', the ROCm 'Signal ... time stamps may be invalid' message, and 'MISSING params' when converting wav2vec2 large. They end up as the last stderr line of failed cases, which hid the real error in the error summaries.",
+    "commit": "",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "all"
+  }
 ]

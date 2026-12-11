@@ -37,7 +37,7 @@ def render_problems(json_path="problems.json"):
     order = {"open": 0, "fixed": 1, "note": 2}
     rows = sorted(json.loads(json_path.read_text()), key=lambda p: order[p["status"]])
     cells = ["<tr>" + "".join(f"<td>{html.escape(p[k])}</td>"
-             for k in ("status", "area", "title", "detail", "commit")) + "</tr>"
+             for k in ("status", "area", "device", "compute_type", "title", "detail", "commit")) + "</tr>"
              for p in rows]
     out = json_path.with_suffix(".html")
     tpl = Path(__file__).resolve().parent / "problems_template.html"
