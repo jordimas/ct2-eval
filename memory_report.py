@@ -2,7 +2,7 @@
 
 Usage: python memory_report.py DIR [DIR ...] [-o memory.html]
 DIR holds downloaded artifacts (gh run download RUN -D DIR/RUN): any <run id>/<eval>-benchmark-report-<runner>/results/results.json is picked up.
-Rows are averaged over runs: avg = mean of the per-run mean RSS, std = standard deviation of the per-run means (the run's own std when only one run). RSS is informational (never used to pick a winner). The last column compares CTranslate2 'new' with the PyPI release of the same run, device, compute type, model and beam.
+One table per task and runner: engines side by side. Value = mean of the per-run mean RSS ± standard deviation of the per-run means (the run's own std when only one run). RSS is informational (never used to pick a winner). The last column compares CTranslate2 'new' with the PyPI release of the same run, device, compute type, model and beam.
 """
 import argparse, html, json, re
 from pathlib import Path
@@ -52,21 +52,37 @@ for r in agg:
     r["vs"] = (r["avg"] / b["avg"] - 1) * 100 if r["engine"] == "ct2@new" and b else None
 agg.sort(key=lambda r: (r["ev"], r["runner"], r["device"], r["compute"], r["model"], str(r["beam"]), str(r["threads"]), r["engine"]))
 cell = lambda v, f="{}": "" if v is None else f.format(v)
-body = "".join(
-    f"<tr><td>{r['ev']}</td><td>{html.escape(r['runner'])}</td><td>{html.escape(' / '.join(sorted(cpus[r['runner']])))}</td><td>{r['device']}</td><td>{r['compute']}</td><td>{r['model']}</td><td>{cell(r['beam'])}</td>"
-    f"<td>{html.escape(r['engine'])}</td><td>{cell(r['threads'])}</td><td class=n>{r['n']}</td><td class=n>{r['avg']:.0f}</td><td class=n>{r['std']:.0f}</td>"
-    f"<td class='n {'lo' if r['vs'] is not None and r['vs'] < -2 else 'hi' if r['vs'] is not None and r['vs'] > 2 else ''}'>{cell(r['vs'], '{:+.0f}%')}</td></tr>"
-    for r in agg)
-a.output.write_text(f"""<!doctype html><meta charset=utf-8><title>Peak RSS per task, CPU and compute type</title>
+CPP = {"gemma": "llama.cpp", "t5gemma": "llama.cpp", "whisper": "whisper.cpp"}
+TASK = {"gemma": "Gemma 3 generation", "t5gemma": "T5Gemma translation", "whisper": "Whisper transcription"}
+ename = lambda e, ev: {"ct2": "CTranslate2 4.9.2", "ct2@4.9.2": "CTranslate2 4.9.2", "ct2@new": "CTranslate2 new", "cpp": CPP[ev], "hf": "HF transformers", "sherpa": "sherpa-onnx"}.get(e, e)
+ORDER = ["ct2", "ct2@4.9.2", "ct2@new", "cpp", "hf", "sherpa"]
+sections = ""
+for ev in dict.fromkeys(r["ev"] for r in agg):
+    sections += f"<h2>{TASK[ev]}</h2>"
+    for runner, threads in dict.fromkeys((r["runner"], r["threads"]) for r in agg if r["ev"] == ev):
+        rs = [r for r in agg if (r["ev"], r["runner"], r["threads"]) == (ev, runner, threads)]
+        engines = sorted({r["engine"] for r in rs}, key=lambda e: ORDER.index(e) if e in ORDER else 99)
+        devices = len({r["device"] for r in rs}) > 1
+        head = "".join(f"<th>{ename(e, ev)}</th>" for e in engines)
+        body = ""
+        for k in dict.fromkeys((r["device"], r["compute"], r["model"], r["beam"]) for r in rs):
+            g = {r["engine"]: r for r in rs if (r["device"], r["compute"], r["model"], r["beam"]) == k}
+            cells = "".join(
+                f"<td class=n title='{g[e]['n']} run(s)'>{g[e]['avg']:,.0f} <small>± {g[e]['std']:,.0f}</small></td>" if e in g else "<td></td>" for e in engines)
+            vs = (g.get("ct2@new") or {}).get("vs")
+            cls = "lo" if vs is not None and vs < -2 else "hi" if vs is not None and vs > 2 else ""
+            label = f"{k[0] + ' ' if devices else ''}{k[1]}, {k[2]}" + (f", beam {k[3]}" if k[3] is not None else "")
+            body += f"<tr><th class=l>{html.escape(label)}</th>{cells}<td class='n {cls}'>{cell(vs, '{:+.0f}%')}</td></tr>"
+        cpu = " / ".join(sorted(cpus[runner]))
+        runs = max(r["n"] for r in rs)
+        sections += (f"<h3>{html.escape(runner)} <small>{html.escape(cpu)} &middot; {threads} thread{'s' if threads != 1 else ''} &middot; {runs} run{'s' if runs != 1 else ''}</small></h3>"
+                     f"<table><tr><th></th>{head}<th>new vs 4.9.2</th></tr>{body}</table>")
+a.output.write_text(f"""<!doctype html><meta charset=utf-8><title>Peak memory (RSS)</title>
 <meta name=color-scheme content='light dark'>
-<style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse}}td,th{{border:1px solid #ccc;padding:3px 8px}}td.n{{text-align:right}}
-td.lo{{background:rgba(46,160,67,.35)}}td.hi{{background:rgba(248,81,73,.3)}}th{{cursor:pointer}}</style>
-<h1>Peak RSS per task, CPU and compute type</h1>
-<p>{len(rows)} measurements from {len({r['run'] for r in rows})} runs, consolidated per task, runner, thread count, compute type, model, beam and engine into {len(agg)} rows. avg = mean of the per-run mean RSS (MB), std = standard deviation of the per-run means
-(the run's own std when n = 1). RSS is informational (never used to pick a winner). Last column: avg RSS of CTranslate2 <code>new</code> vs the PyPI release for the same task, runner, threads, compute type, model and beam
-(green: lower by more than 2%, red: higher by more than 2%). Click a header to sort.</p>
-<table id=t><tr><th>task</th><th>runner</th><th>CPU</th><th>device</th><th>compute</th><th>model</th><th>beam</th><th>engine</th><th>threads</th><th>runs</th><th>avg RSS MB</th><th>std MB</th><th>new vs 4.9.2</th></tr>{body}</table>
-<script>document.querySelectorAll('#t th').forEach((h,i)=>h.onclick=()=>{{const t=document.getElementById('t'),rs=[...t.rows].slice(1),d=h.d=-(h.d||-1);
-const v=r=>{{const x=r.cells[i].textContent.replace('%','');return x!==''&&!isNaN(x)?+x:x}};rs.sort((p,q)=>(v(p)>v(q)?1:-1)*d).forEach(r=>t.tBodies[0].appendChild(r))}})</script>
-""", encoding="utf-8")
-print(f"{a.output}: {len(rows)} measurements from {len({r['run'] for r in rows})} runs -> {len(agg)} rows")
+<style>body{{font:14px sans-serif;margin:2em;max-width:1200px}}table{{border-collapse:collapse;margin-bottom:1.5em}}td,th{{border:1px solid #ccc;padding:3px 10px}}
+td.n{{text-align:right;white-space:nowrap}}th.l{{text-align:left;font-weight:normal}}small{{opacity:.65;font-weight:normal}}td.lo{{background:rgba(46,160,67,.35)}}td.hi{{background:rgba(248,81,73,.3)}}h3{{margin-bottom:.3em}}</style>
+<h1>Peak memory (RSS, MB)</h1>
+<p>Average ± standard deviation over runs ({len(rows)} measurements, {len({r['run'] for r in rows})} runs); hover a cell for the number of runs. Memory is informational and never picks a winner.
+The last column is the memory of CTranslate2 new relative to 4.9.2: <span style='background:rgba(46,160,67,.35)'>green</span> = lower by more than 2%,
+<span style='background:rgba(248,81,73,.3)'>red</span> = higher by more than 2%.</p>{sections}""", encoding="utf-8")
+print(f"{a.output}: {len(rows)} measurements from {len({r['run'] for r in rows})} runs -> {len(agg)} values")
