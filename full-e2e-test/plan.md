@@ -56,6 +56,10 @@ no CTranslate2). It fills the cache `run.py` reads (`work/hfref-*.json`) and
 writes `hf_baselines.json`; use `--force` to recompute. Use the same
 `--device` and `--num-samples`/`--quick` as the `run.py` invocation.
 
+## Problems
+
+`problems.json` lists issues found while running the suite (open, fixed with commit, notes); `python report.py --problems` renders `problems.html` from it.
+
 ## Parallel run (CT2 on GPU, HF reference on CPU)
 
     python hf_baseline.py --device cpu &
