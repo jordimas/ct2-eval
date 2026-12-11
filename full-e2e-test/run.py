@@ -52,7 +52,7 @@ def child(args):
     out_dir = WORK / f"{name}-{quant}"
     t0 = time.time()
     if not out_dir.exists():
-        subprocess.run(["ct2-transformers-converter", "--model", cfg["hf"],
+        subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", cfg["hf"],
                         "--output_dir", str(out_dir), "--quantization", quant,
                         "--copy_files", "tokenizer.json", "preprocessor_config.json",
                         "--force"], check=True, stdout=subprocess.DEVNULL)

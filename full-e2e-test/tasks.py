@@ -36,7 +36,7 @@ def translation_load(cfg, n):
         return dict(src=_lines(FLORES / "flores200.eng", n),
                     ref=_lines(FLORES / "flores200.cat", n))
     from datasets import load_dataset
-    name = {"de": "wmt14", "ro": "wmt16"}[lang]
+    name = {"de": "wmt/wmt14", "ro": "wmt/wmt16"}[lang]
     ds = load_dataset(name, f"{lang}-en", split=f"validation[:{n}]")
     return dict(src=[r["translation"]["en"] for r in ds],
                 ref=[r["translation"][lang] for r in ds])
@@ -114,7 +114,7 @@ def score_chrf(outs, data, hf):
 # -------------------------------------------------------------- summarization
 def summ_load(cfg, n):
     from datasets import load_dataset
-    ds = load_dataset("cnn_dailymail", "3.0.0", split=f"test[:{n}]")
+    ds = load_dataset("abisee/cnn_dailymail", "3.0.0", split=f"test[:{n}]")
     return dict(src=[r["article"] for r in ds], ref=[r["highlights"] for r in ds])
 
 
@@ -161,10 +161,13 @@ def _norm(s):
 
 
 def asr_load(cfg, n):
-    from datasets import load_dataset
+    import io
+    import soundfile as sf
+    from datasets import Audio, load_dataset
     ds = load_dataset("hf-internal-testing/librispeech_asr_dummy", "clean",
                       split=f"validation[:{n}]")
-    return dict(audio=[r["audio"]["array"].astype(np.float32) for r in ds],
+    ds = ds.cast_column("audio", Audio(decode=False))  # avoid the torchcodec dependency
+    return dict(audio=[sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")[0] for r in ds],
                 ref=[_norm(r["text"]) for r in ds])
 
 
@@ -220,11 +223,11 @@ def _qa_prompt(ctx, q):
 
 def lm_load(cfg, n):
     from datasets import load_dataset
-    shots = load_dataset("squad", split="train[:200]")
+    shots = load_dataset("rajpurkar/squad", split="train[:200]")
     shots = sorted(shots, key=lambda r: len(r["context"]))[:2]  # short, fixed
     head = "".join(_qa_prompt(r["context"], r["question"]) + " "
                    + r["answers"]["text"][0] + "\n\n" for r in shots)
-    ds = load_dataset("squad", split=f"validation[:{n}]")
+    ds = load_dataset("rajpurkar/squad", split=f"validation[:{n}]")
     return dict(prompt=[head + _qa_prompt(r["context"], r["question"]) for r in ds],
                 answers=[r["answers"]["text"] for r in ds])
 
