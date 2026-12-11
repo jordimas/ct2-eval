@@ -26,6 +26,7 @@ for d in a.dirs:
         th = j.get("settings", {}).get("threads")
         for r in rs:
             r["engine"] = r.get("engine") or r.get("backend")
+            r["time"] = r.get("avg_s") if r.get("avg_s") is not None else r.get("mean_s")
             r.update(run=run, ev=ev, runner=runner, threads=r.get("threads") or th)
             r.setdefault("beam", None)
         key = lambda r: (r["device"], r["compute"], r["model"], r["beam"], r.get("lang"))
@@ -44,13 +45,14 @@ agg = []
 for k, g in groups.items():
     ms = [r["rss_mb"] for r in g]
     agg.append(dict(zip(("ev", "runner", "device", "compute", "model", "beam", "lang", "engine", "threads"), k),
-                    avg=st.mean(ms), std=st.stdev(ms) if len(ms) > 1 else (g[0].get("rss_std_mb") or 0.0), n=len(ms),
+                    avg=st.mean(ms), time=st.mean(t) if (t := [r["time"] for r in g if r["time"] is not None]) else None, std=st.stdev(ms) if len(ms) > 1 else (g[0].get("rss_std_mb") or 0.0), n=len(ms),
                     ))
 akey = lambda r: (r["ev"], r["runner"], r["device"], r["compute"], r["model"], r["beam"], r["lang"], r["threads"])
 base = {akey(r): r for r in agg if r["engine"] in ("ct2", "ct2@4.9.2")}
 for r in agg:
     b = base.get(akey(r))
     r["vs"] = (r["avg"] / b["avg"] - 1) * 100 if r["engine"] == "ct2@new" and b else None
+    r["vs_t"] = (r["time"] / b["time"] - 1) * 100 if r["engine"] == "ct2@new" and b and r["time"] and b["time"] else None
 agg.sort(key=lambda r: (r["ev"], r["runner"], r["device"], r["compute"], r["model"], str(r["beam"]), str(r["threads"]), r["engine"]))
 cell = lambda v, f="{}": "" if v is None else f.format(v)
 CPP = {"gemma": "llama.cpp", "t5gemma": "llama.cpp", "whisper": "whisper.cpp"}
@@ -70,20 +72,23 @@ for ev in dict.fromkeys(r["ev"] for r in agg):
             g = {r["engine"]: r for r in rs if (r["device"], r["compute"], r["model"], r["beam"]) == k}
             cells = "".join(
                 f"<td class=n title='{g[e]['n']} run(s)'>{g[e]['avg']:,.0f} <small>± {g[e]['std']:,.0f}</small></td>" if e in g else "<td></td>" for e in engines)
-            vs = (g.get("ct2@new") or {}).get("vs")
-            cls = "lo" if vs is not None and vs < -2 else "hi" if vs is not None and vs > 2 else ""
+            new = g.get("ct2@new") or {}
+            cell2 = ""
+            for v in (new.get("vs"), new.get("vs_t")):  # memory change, then latency change: green = lower, red = higher
+                cls = "lo" if v is not None and v < -2 else "hi" if v is not None and v > 2 else ""
+                cell2 += f"<td class='n {cls}'>{cell(v, '{:+.0f}%')}</td>"
             label = f"{k[0] + ' ' if devices else ''}{k[1]}, {k[2]}" + (f", beam {k[3]}" if k[3] is not None else "")
-            body += f"<tr><th class=l>{html.escape(label)}</th>{cells}<td class='n {cls}'>{cell(vs, '{:+.0f}%')}</td></tr>"
+            body += f"<tr><th class=l>{html.escape(label)}</th>{cells}{cell2}</tr>"
         cpu = " / ".join(sorted(cpus[runner]))
         runs = max(r["n"] for r in rs)
         sections += (f"<h3>{html.escape(runner)} <small>{html.escape(cpu)} &middot; {threads} thread{'s' if threads != 1 else ''} &middot; {runs} run{'s' if runs != 1 else ''}</small></h3>"
-                     f"<table><tr><th></th>{head}<th>memory change, CTranslate2 new vs 4.9.2</th></tr>{body}</table>")
-a.output.write_text(f"""<!doctype html><meta charset=utf-8><title>Peak memory (RSS)</title>
+                     f"<table><tr><th></th>{head}<th>memory change, CTranslate2 new vs 4.9.2</th><th>latency change, CTranslate2 new vs 4.9.2</th></tr>{body}</table>")
+a.output.write_text(f"""<!doctype html><meta charset=utf-8><title>Peak memory (RSS) and latency</title>
 <meta name=color-scheme content='light dark'>
 <style>body{{font:14px sans-serif;margin:2em;max-width:1200px}}table{{border-collapse:collapse;margin-bottom:1.5em}}td,th{{border:1px solid #ccc;padding:3px 10px}}
 td.n{{text-align:right;white-space:nowrap}}th.l{{text-align:left;font-weight:normal}}small{{opacity:.65;font-weight:normal}}td.lo{{background:rgba(46,160,67,.35)}}td.hi{{background:rgba(248,81,73,.3)}}h3{{margin-bottom:.3em}}</style>
-<h1>Peak memory (RSS, MB)</h1>
+<h1>Peak memory (RSS, MB) and CTranslate2 new vs 4.9.2 latency</h1>
 <p>Average ± standard deviation over runs ({len(rows)} measurements, {len({r['run'] for r in rows})} runs); hover a cell for the number of runs. Memory is informational and never picks a winner.
-The last column is the change in <b>memory</b> (not speed) of CTranslate2 new relative to CTranslate2 4.9.2, e.g. +33% = new uses 33% more memory: <span style='background:rgba(46,160,67,.35)'>green</span> = lower by more than 2%,
+The last two columns compare CTranslate2 new with CTranslate2 4.9.2 in the same row: the change in <b>memory</b> (average RSS) and the change in <b>latency</b> (average time per run; negative = faster), e.g. +33% memory = new uses 33% more memory: <span style='background:rgba(46,160,67,.35)'>green</span> = lower by more than 2%,
 <span style='background:rgba(248,81,73,.3)'>red</span> = higher by more than 2%.</p>{sections}""", encoding="utf-8")
 print(f"{a.output}: {len(rows)} measurements from {len({r['run'] for r in rows})} runs -> {len(agg)} values")
