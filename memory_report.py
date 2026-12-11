@@ -77,13 +77,13 @@ for ev in dict.fromkeys(r["ev"] for r in agg):
         cpu = " / ".join(sorted(cpus[runner]))
         runs = max(r["n"] for r in rs)
         sections += (f"<h3>{html.escape(runner)} <small>{html.escape(cpu)} &middot; {threads} thread{'s' if threads != 1 else ''} &middot; {runs} run{'s' if runs != 1 else ''}</small></h3>"
-                     f"<table><tr><th></th>{head}<th>new vs 4.9.2</th></tr>{body}</table>")
+                     f"<table><tr><th></th>{head}<th>memory change, CTranslate2 new vs 4.9.2</th></tr>{body}</table>")
 a.output.write_text(f"""<!doctype html><meta charset=utf-8><title>Peak memory (RSS)</title>
 <meta name=color-scheme content='light dark'>
 <style>body{{font:14px sans-serif;margin:2em;max-width:1200px}}table{{border-collapse:collapse;margin-bottom:1.5em}}td,th{{border:1px solid #ccc;padding:3px 10px}}
 td.n{{text-align:right;white-space:nowrap}}th.l{{text-align:left;font-weight:normal}}small{{opacity:.65;font-weight:normal}}td.lo{{background:rgba(46,160,67,.35)}}td.hi{{background:rgba(248,81,73,.3)}}h3{{margin-bottom:.3em}}</style>
 <h1>Peak memory (RSS, MB)</h1>
 <p>Average ± standard deviation over runs ({len(rows)} measurements, {len({r['run'] for r in rows})} runs); hover a cell for the number of runs. Memory is informational and never picks a winner.
-The last column is the memory of CTranslate2 new relative to 4.9.2: <span style='background:rgba(46,160,67,.35)'>green</span> = lower by more than 2%,
+The last column is the change in <b>memory</b> (not speed) of CTranslate2 new relative to CTranslate2 4.9.2, e.g. +33% = new uses 33% more memory: <span style='background:rgba(46,160,67,.35)'>green</span> = lower by more than 2%,
 <span style='background:rgba(248,81,73,.3)'>red</span> = higher by more than 2%.</p>{sections}""", encoding="utf-8")
 print(f"{a.output}: {len(rows)} measurements from {len({r['run'] for r in rows})} runs -> {len(agg)} values")
