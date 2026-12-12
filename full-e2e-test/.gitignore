@@ -1,4 +1,4 @@
 .venv/
-/work
+/run
 results/
 __pycache__/

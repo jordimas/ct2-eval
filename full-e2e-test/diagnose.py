@@ -23,7 +23,7 @@ from models import MODELS
 from tasks import METRICS, TASKS
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / "work"
+WORK = HERE / "run"  # logs, converted models, HF reference cache
 
 # (saved weights, device, compute_type at load time)
 MATRIX = [

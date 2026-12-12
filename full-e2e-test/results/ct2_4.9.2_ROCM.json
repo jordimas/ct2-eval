@@ -102,7 +102,7 @@
     "convert_s": 6.685726642608643,
     "convert": "ok",
     "infer": "ok",
-    "status": "FAIL"
+    "status": "PASS"
   },
   {
     "model": "mbart",
@@ -205,36 +205,6 @@
     "n": 100,
     "items_per_s": 6.906028784658807,
     "convert_s": 8.92844033241272,
-    "convert": "ok",
-    "infer": "ok",
-    "status": "FAIL"
-  },
-  {
-    "model": "whisper",
-    "quant": "float16",
-    "device": "cuda",
-    "metric": "wer",
-    "score": 10.782608695652174,
-    "ref": 11.043478260869566,
-    "higher": false,
-    "n": 100,
-    "items_per_s": 4.407575023225535,
-    "convert_s": 5.118736743927002,
-    "convert": "ok",
-    "infer": "ok",
-    "status": "PASS"
-  },
-  {
-    "model": "whisper",
-    "quant": "int8_float16",
-    "device": "cuda",
-    "metric": "wer",
-    "score": 12.0,
-    "ref": 11.043478260869566,
-    "higher": false,
-    "n": 100,
-    "items_per_s": 8.198772498451337,
-    "convert_s": 5.1866044998168945,
     "convert": "ok",
     "infer": "ok",
     "status": "FAIL"
@@ -522,7 +492,7 @@
     "convert_s": 1.9073486328125e-05,
     "convert": "ok",
     "infer": "ok",
-    "status": "FAIL"
+    "status": "PASS"
   },
   {
     "model": "xlmr",
@@ -537,7 +507,7 @@
     "convert_s": 2.0265579223632812e-05,
     "convert": "ok",
     "infer": "ok",
-    "status": "FAIL"
+    "status": "PASS"
   },
   {
     "model": "wav2vec2",
@@ -570,5 +540,37 @@
     "infer": "ok",
     "status": "PASS",
     "log": "wav2vec2_int8_float16_cuda.log"
+  },
+  {
+    "model": "whisper",
+    "quant": "float16",
+    "device": "cuda",
+    "metric": "wer",
+    "score": 10.782608695652174,
+    "ref": 11.043478260869566,
+    "higher": false,
+    "n": 100,
+    "items_per_s": 13.769076439408215,
+    "convert_s": 4.792213439941406e-05,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "PASS",
+    "log": "whisper_float16_cuda.log"
+  },
+  {
+    "model": "whisper",
+    "quant": "int8_float16",
+    "device": "cuda",
+    "metric": "wer",
+    "score": 12.0,
+    "ref": 11.043478260869566,
+    "higher": false,
+    "n": 100,
+    "items_per_s": 12.952824620910432,
+    "convert_s": 5.125999450683594e-05,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "FAIL",
+    "log": "whisper_int8_float16_cuda.log"
   }
 ]

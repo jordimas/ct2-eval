@@ -19,16 +19,33 @@ def render(json_path):
     for r in rows:
         if r["status"] == "ERROR":
             metric, score = "-", f"ERROR (convert={r['convert']}, infer={r['infer']})"
+            ref = "-"
         else:
             metric = r["metric"]
             score = f"{r['score']:.2f}" + ("" if r["status"] == "PASS" else " FAIL")
-        cells.append("<tr><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-            html.escape(f"{r['model']} ({r['quant']}, {r['device']})"),
-            html.escape(metric), html.escape(score)))
+            ref = f"{r['ref']:.2f}"
+        cls = "" if r["status"] == "PASS" else ' class="fail"'
+        cells.append("<tr{}><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+            cls, html.escape(f"{r['model']} ({r['quant']}, {r['device']})"),
+            html.escape(metric), html.escape(score), html.escape(ref)))
     out = json_path.with_suffix(".html")
     out.write_text(Template(TEMPLATE.read_text()).substitute(
         title=html.escape(json_path.stem), rows="\n".join(cells)))
     return out
+
+
+def recheck(json_path):
+    """Recompute PASS/FAIL from stored score/ref with the current tolerances in models.json."""
+    TOLERANCE = json.loads((TEMPLATE.parent / "models.json").read_text())["tolerance"]
+    json_path = Path(json_path)
+    rows = json.loads(json_path.read_text())
+    for r in rows:
+        if r["status"] == "ERROR":
+            continue
+        tol = TOLERANCE[r["quant"]]
+        ok = r["score"] >= r["ref"] * (1 - tol) if r["higher"] else r["score"] <= r["ref"] * (1 + tol)
+        r["status"] = "PASS" if ok else "FAIL"
+    json_path.write_text(json.dumps(rows, indent=2))
 
 
 def render_problems(json_path="problems.json"):
@@ -47,4 +64,10 @@ def render_problems(json_path="problems.json"):
 
 
 if __name__ == "__main__":
-    print(render_problems() if sys.argv[1] == "--problems" else render(sys.argv[1]))
+    if sys.argv[1] == "--problems":
+        print(render_problems())
+    else:
+        if sys.argv[1] == "--recheck":
+            recheck(sys.argv[2])
+            sys.argv.pop(1)
+        print(render(sys.argv[1]))

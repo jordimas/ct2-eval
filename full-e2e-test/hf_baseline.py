@@ -1,6 +1,6 @@
 """Compute the HuggingFace reference score for each model (no CTranslate2).
 
-Writes work/hfref-<model>-<device>-<n>.json (the cache run.py reads) and a
+Writes run/hfref-<model>-<device>-<n>.json (the cache run.py reads) and a
 summary hf_baselines.json. Run once per device/sample count, then run.py
 only needs to convert and run CT2.
 """
@@ -16,7 +16,7 @@ from models import MODELS
 from tasks import METRICS, SEED, TASKS
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / "work"
+WORK = HERE / "run"  # logs, converted models, HF reference cache
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"])

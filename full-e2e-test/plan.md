@@ -66,9 +66,14 @@ conversion failures; the JSON report links each case to its log filename.
     python hf_baseline.py --only marian,whisper --quick
 
 Computes the HuggingFace reference score per model (same data, same decoding,
-no CTranslate2). It fills the cache `run.py` reads (`work/hfref-*.json`) and
+no CTranslate2). It fills the cache `run.py` reads (`run/hfref-*.json`) and
 writes `hf_baselines.json`; use `--force` to recompute. Use the same
 `--device` and `--num-samples`/`--quick` as the `run.py` invocation.
+
+## Directories
+
+- `results/`: only `ct2_<version>_<PLATFORM>.json` and `.html`.
+- `run/`: everything else produced while running (per-case logs, converted models, HF reference cache, pid files). Git-ignored.
 
 ## Problems
 

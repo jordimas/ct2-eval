@@ -16,7 +16,7 @@ from models import DEFAULT_QUANT, MODELS, TOLERANCE
 from tasks import METRICS, SEED, TASKS
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / "work"
+WORK = HERE / "run"  # logs, converted models, HF reference cache
 RESULTS = HERE / "results"
 BASELINES = HERE / "baselines.json"
 
@@ -139,7 +139,7 @@ def main():
             if args.hf_device: cmd += ["--hf-device", args.hf_device]
             if args.wait_ref: cmd.append("--wait-ref")
             p = subprocess.run(cmd, capture_output=True, text=True)
-            log = RESULTS / f"{name}_{q}_{args.device}.log"
+            log = WORK / f"{name}_{q}_{args.device}.log"
             log.write_text(p.stdout + "\n--- stderr ---\n" + p.stderr)
             line = next((l for l in p.stdout.splitlines() if l.startswith("RESULT ")), None)
             converted = any(l.startswith("CONVERT ") for l in p.stdout.splitlines())

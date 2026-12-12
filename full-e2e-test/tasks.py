@@ -208,7 +208,8 @@ def asr_run_hf(cfg, data, dev):
     from transformers import AutoProcessor, pipeline
     p = pipeline("automatic-speech-recognition", model=cfg["hf"],
                  device=0 if dev == "cuda" else -1,
-                 generate_kwargs={"num_beams": 4} if "whisper" in cfg["hf"] else {})
+                 generate_kwargs={"num_beams": 4, "language": "en", "task": "transcribe"}
+                 if "whisper" in cfg["hf"] else {})
     return [_norm(p({"array": a, "sampling_rate": 16000})["text"]) for a in data["audio"]]
 
 

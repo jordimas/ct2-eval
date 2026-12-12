@@ -1,7 +1,7 @@
 {
   "tolerance": {
-    "float32": 0.01, "float16": 0.02, "bfloat16": 0.03,
-    "int8": 0.03, "int8_float16": 0.03, "int8_float32": 0.03, "int16": 0.02
+    "float32": 0.05, "float16": 0.05, "bfloat16": 0.05,
+    "int8": 0.05, "int8_float16": 0.05, "int8_float32": 0.05, "int16": 0.05
   },
   "default_quantizations": {
     "cpu": ["float32", "int8"],

@@ -349,5 +349,14 @@
     "commit": "",
     "device": "CUDA (Tesla T4)",
     "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "test",
+    "device": "cpu (HF reference)",
+    "compute_type": "float32",
+    "title": "whisper HF reference did not force language/task",
+    "detail": "CT2 forces <|en|><|transcribe|> while the HF pipeline auto-detected the language. HF now gets language=en, task=transcribe. The reference WER stayed 11.04, so this was not the cause of the whisper int8_float16 gap (WER 12.0, +8.7%); float16 passes (10.78).",
+    "commit": ""
   }
 ]

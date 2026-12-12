@@ -75,7 +75,7 @@
     "hf": "openai/whisper-tiny",
     "metric": "wer",
     "score": 11.043478260869566,
-    "seconds": 37.98633933067322
+    "seconds": 22.815653562545776
   },
   "xlmr/cpu/100": {
     "hf": "xlm-roberta-base",
