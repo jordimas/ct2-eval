@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ct2_4.9.2_ROCM</title></head>
+<body>
+<h1>ct2_4.9.2_ROCM</h1>
+<table border="1" cellpadding="4">
+<tr><th>model</th><th>metric</th><th>score</th></tr>
+<tr><td>bart (float16, cuda)</td><td>rougeL</td><td>26.83</td></tr>
+<tr><td>bart (int8_float16, cuda)</td><td>rougeL</td><td>26.33</td></tr>
+<tr><td>bert (float16, cuda)</td><td>spearman</td><td>31.83</td></tr>
+<tr><td>bert (int8_float16, cuda)</td><td>spearman</td><td>33.08</td></tr>
+<tr><td>bloom (float16, cuda)</td><td>squad_f1</td><td>33.91 FAIL</td></tr>
+<tr><td>bloom (int8_float16, cuda)</td><td>squad_f1</td><td>45.10 FAIL</td></tr>
+<tr><td>distilbert (float16, cuda)</td><td>spearman</td><td>48.03</td></tr>
+<tr><td>distilbert (int8_float16, cuda)</td><td>spearman</td><td>46.62</td></tr>
+<tr><td>falcon (float16, cuda)</td><td>squad_f1</td><td>70.49</td></tr>
+<tr><td>falcon (int8_float16, cuda)</td><td>squad_f1</td><td>74.80</td></tr>
+<tr><td>gpt2 (float16, cuda)</td><td>squad_f1</td><td>19.40</td></tr>
+<tr><td>gpt2 (int8_float16, cuda)</td><td>squad_f1</td><td>2.76 FAIL</td></tr>
+<tr><td>gptneox (float16, cuda)</td><td>squad_f1</td><td>0.00 FAIL</td></tr>
+<tr><td>gptneox (int8_float16, cuda)</td><td>squad_f1</td><td>8.67 FAIL</td></tr>
+<tr><td>llama (float16, cuda)</td><td>squad_f1</td><td>72.36</td></tr>
+<tr><td>llama (int8_float16, cuda)</td><td>squad_f1</td><td>66.48 FAIL</td></tr>
+<tr><td>m2m100 (float16, cuda)</td><td>bleu</td><td>38.67</td></tr>
+<tr><td>m2m100 (int8_float16, cuda)</td><td>bleu</td><td>38.47</td></tr>
+<tr><td>marian (float16, cuda)</td><td>bleu</td><td>31.95</td></tr>
+<tr><td>marian (int8_float16, cuda)</td><td>bleu</td><td>31.75</td></tr>
+<tr><td>mbart (float16, cuda)</td><td>bleu</td><td>22.67 FAIL</td></tr>
+<tr><td>mbart (int8_float16, cuda)</td><td>bleu</td><td>23.49</td></tr>
+<tr><td>nllb (float16, cuda)</td><td>bleu</td><td>41.54</td></tr>
+<tr><td>nllb (int8_float16, cuda)</td><td>bleu</td><td>41.68</td></tr>
+<tr><td>opt (float16, cuda)</td><td>squad_f1</td><td>20.43</td></tr>
+<tr><td>opt (int8_float16, cuda)</td><td>squad_f1</td><td>23.25</td></tr>
+<tr><td>pegasus (float16, cuda)</td><td>rougeL</td><td>0.00 FAIL</td></tr>
+<tr><td>pegasus (int8_float16, cuda)</td><td>rougeL</td><td>7.66 FAIL</td></tr>
+<tr><td>qwen2 (float16, cuda)</td><td>squad_f1</td><td>81.81</td></tr>
+<tr><td>qwen2 (int8_float16, cuda)</td><td>squad_f1</td><td>79.51</td></tr>
+<tr><td>t5 (float16, cuda)</td><td>bleu</td><td>29.06</td></tr>
+<tr><td>t5 (int8_float16, cuda)</td><td>bleu</td><td>28.19</td></tr>
+<tr><td>wav2vec2 (float16, cuda)</td><td>wer</td><td>3.30</td></tr>
+<tr><td>wav2vec2 (int8_float16, cuda)</td><td>wer</td><td>3.30</td></tr>
+<tr><td>whisper (float16, cuda)</td><td>wer</td><td>10.78</td></tr>
+<tr><td>whisper (int8_float16, cuda)</td><td>wer</td><td>12.00 FAIL</td></tr>
+<tr><td>xlmr (float16, cuda)</td><td>spearman</td><td>25.57 FAIL</td></tr>
+<tr><td>xlmr (int8_float16, cuda)</td><td>spearman</td><td>25.65 FAIL</td></tr>
+</table>
+</body>
+</html>

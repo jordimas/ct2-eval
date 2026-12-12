@@ -1,0 +1,86 @@
+{
+  "bart/cpu/100": {
+    "hf": "sshleifer/distilbart-cnn-6-6",
+    "metric": "rougeL",
+    "score": 24.630119661003082,
+    "seconds": 230.62251687049866
+  },
+  "bloom/cpu/100": {
+    "hf": "bigscience/bloom-560m",
+    "metric": "squad_f1",
+    "score": 49.05042735042735,
+    "seconds": 426.82225489616394
+  },
+  "falcon/cpu/100": {
+    "hf": "tiiuae/falcon-rw-1b",
+    "metric": "squad_f1",
+    "score": 71.32380952380953,
+    "seconds": 725.5571851730347
+  },
+  "gpt2/cpu/100": {
+    "hf": "gpt2",
+    "metric": "squad_f1",
+    "score": 17.900299579647402,
+    "seconds": 81.45806980133057
+  },
+  "gptneox/cpu/100": {
+    "hf": "EleutherAI/pythia-160m",
+    "metric": "squad_f1",
+    "score": 14.552536352536352,
+    "seconds": 115.95843195915222
+  },
+  "llama/cpu/100": {
+    "hf": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "metric": "squad_f1",
+    "score": 72.8016317016317,
+    "seconds": 722.2858216762543
+  },
+  "mbart/cpu/100": {
+    "hf": "facebook/mbart-large-50-many-to-many-mmt",
+    "metric": "bleu",
+    "score": 23.504372881534554,
+    "seconds": 247.73646450042725
+  },
+  "opt/cpu/100": {
+    "hf": "facebook/opt-125m",
+    "metric": "squad_f1",
+    "score": 20.062043219937955,
+    "seconds": 114.41234350204468
+  },
+  "pegasus/cpu/100": {
+    "hf": "google/pegasus-xsum",
+    "metric": "rougeL",
+    "score": 14.912529541535669,
+    "seconds": 468.0883593559265
+  },
+  "qwen2/cpu/100": {
+    "hf": "Qwen/Qwen2.5-0.5B",
+    "metric": "squad_f1",
+    "score": 81.63200425305688,
+    "seconds": 421.4602632522583
+  },
+  "t5/cpu/100": {
+    "hf": "google-t5/t5-small",
+    "metric": "bleu",
+    "score": 29.01987965531866,
+    "seconds": 10.85318112373352
+  },
+  "wav2vec2/cpu/100": {
+    "hf": "facebook/wav2vec2-base-960h",
+    "metric": "wer",
+    "score": 5.304347826086957,
+    "seconds": 39.270246505737305
+  },
+  "whisper/cpu/100": {
+    "hf": "openai/whisper-tiny",
+    "metric": "wer",
+    "score": 11.043478260869566,
+    "seconds": 37.98633933067322
+  },
+  "xlmr/cpu/100": {
+    "hf": "xlm-roberta-base",
+    "metric": "spearman",
+    "score": 26.457798770978506,
+    "seconds": 116.66012716293335
+  }
+}
