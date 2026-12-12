@@ -250,5 +250,104 @@
     "title": "Conversion verified fine",
     "detail": "For gptneox, gpt2, bloom, pegasus and llama (diagnose.py), converted weights run in float32 on cpu and cuda reproduce HF (pegasus aside, see decoding mismatch). Remaining failures come from GPU float16/int8_float16 inference.",
     "commit": ""
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "Pegasus CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: rougeL 0.000000 versus HF CUDA reference 14.912530; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/pegasus_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "Pegasus CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: rougeL 10.132807 versus HF CUDA reference 14.912530; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/pegasus_int8_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "int8_float16"
+  },
+  {
+    "status": "fixed",
+    "area": "test",
+    "title": "Wav2Vec2 raw audio missing channel dimension",
+    "detail": "Both CUDA quantizations initially failed because HF audio has shape [batch, samples], while CT2 requires [batch, 1, samples]. Added the channel dimension. GPU retesting passed input shape validation, but exposed a separate CT2 cudaErrorInvalidDevice runtime failure; end-to-end inference remains blocked.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "gpt2 CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: squad_f1 1.357644 versus HF CUDA reference 17.900300; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/gpt2_int8_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "int8_float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "bloom CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: squad_f1 40.616128 versus HF CUDA reference 49.050427; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/bloom_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "bloom CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: squad_f1 42.433333 versus HF CUDA reference 49.050427; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/bloom_int8_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "int8_float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "gptneox CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: squad_f1 0.000000 versus HF CUDA reference 14.552536; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/gptneox_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "llama CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: squad_f1 67.595282 versus HF CUDA reference 72.801632; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/llama_int8_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "int8_float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-quality",
+    "title": "xlmr CUDA quality below HF reference",
+    "detail": "CT2 4.8.5 on Tesla T4: spearman 25.850153 versus HF CUDA reference 26.457799; requested samples=100. Conversion and inference completed, but quality exceeded the configured relative tolerance. Cause not yet established. Full log: results/xlmr_float16_cuda.log.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16"
+  },
+  {
+    "status": "open",
+    "area": "ct2-runtime",
+    "title": "Wav2Vec2 CUDA encode fails with invalid device ordinal",
+    "detail": "After correcting raw audio shape to [batch, 1, samples], both float16 and int8_float16 fail in CT2 4.8.5 model.encode with RuntimeError: parallel_for failed: cudaErrorInvalidDevice: invalid device ordinal. Conversion and model loading succeed. Full logs: results/wav2vec2_float16_cuda.log and results/wav2vec2_int8_float16_cuda.log. GPU inference remains blocked; cause not established.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
+  },
+  {
+    "status": "note",
+    "area": "execution",
+    "title": "Completed CUDA end-to-end run: 28 PASS, 8 FAIL, 2 ERROR",
+    "detail": "Default GPU suite completed for 19 models with float16 and int8_float16, 100 requested samples and three timed runs. Quality failures: pegasus (both), gpt2 (int8_float16), bloom (both), gptneox (float16), llama (int8_float16), xlmr (float16). Wav2Vec2 (both) has runtime errors after the adapter fix. JSON and HTML: results/ct2_4.8.5_CUDA.json and results/ct2_4.8.5_CUDA.html. Run completed with nonzero exit status as expected for failed cases.",
+    "commit": "",
+    "device": "CUDA (Tesla T4)",
+    "compute_type": "float16, int8_float16"
   }
 ]
