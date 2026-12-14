@@ -28,6 +28,8 @@
     "mistral":    {"hf": "mistralai/Mistral-7B-v0.1", "task": "lm", "metric": "squad_f1", "big": true},
     "phi":        {"hf": "microsoft/phi-2", "task": "lm", "metric": "squad_f1", "big": true},
     "gemma":      {"hf": "google/gemma-2b", "task": "lm", "metric": "squad_f1", "big": true},
+    "gemma3":     {"hf": "google/gemma-3-1b-pt", "task": "lm", "metric": "squad_f1"},
+    "gemma4":     {"hf": "google/gemma-4-12b", "task": "lm", "metric": "squad_f1", "big": true},
     "bert":       {"hf": "bert-base-uncased", "task": "encoder", "metric": "spearman"},
     "distilbert": {"hf": "distilbert-base-uncased", "task": "encoder", "metric": "spearman"},
     "xlmr":       {"hf": "xlm-roberta-base", "task": "encoder", "metric": "spearman"}
