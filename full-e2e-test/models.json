@@ -25,6 +25,7 @@
     "falcon":     {"hf": "tiiuae/falcon-rw-1b", "task": "lm", "metric": "squad_f1"},
     "llama":      {"hf": "TinyLlama/TinyLlama-1.1B-Chat-v1.0", "task": "lm", "metric": "squad_f1"},
     "qwen2":      {"hf": "Qwen/Qwen2.5-0.5B", "task": "lm", "metric": "squad_f1"},
+    "qwen3":      {"hf": "Qwen/Qwen3-0.6B-Base", "task": "lm", "metric": "squad_f1"},
     "mistral":    {"hf": "mistralai/Mistral-7B-v0.1", "task": "lm", "metric": "squad_f1", "big": true},
     "phi":        {"hf": "microsoft/phi-2", "task": "lm", "metric": "squad_f1", "big": true},
     "gemma":      {"hf": "google/gemma-2b", "task": "lm", "metric": "squad_f1", "big": true},
