@@ -52,7 +52,10 @@ for name in names:
         print(f"{name}: FAILED {e!r}")
         cache.write_text(json.dumps({"error": repr(e)}))  # unblocks run.py --wait-ref
         continue
-    cache.write_text(json.dumps({"score": score}))
+    payload = {"score": score}
+    if isinstance(out, list) and all(isinstance(x, str) for x in out):
+        payload["outputs"] = out  # transcripts, for run.py's mismatch check
+    cache.write_text(json.dumps(payload))
     summary[f"{name}/{args.device}/{n}"] = dict(
         hf=cfg["hf"], metric=cfg["metric"], score=score, seconds=time.time() - t)
     print(f"{name}: {cfg['metric']}={score:.3f}")

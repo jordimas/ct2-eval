@@ -1,11 +1,11 @@
 [
   {
-    "area": "ct2-rocm",
+    "area": "ct2-fp16-range",
     "status": "open",
-    "title": "float16 produces empty output for pegasus and gptneox",
-    "detail": "Inference, not conversion. Diagnosed with diagnose.py: the same converted weights give the HF reference score with float32 compute on cpu and cuda (gptneox 10.41, pegasus 14.46), but 0.00 with float16 compute on the GPU. Float16 weights run in float32 are also fine. CT2 4.9.2 ROCm float16 kernels on gfx1151 produce empty/garbage output for these models.",
+    "title": "float16 gives empty output for pegasus and gptneox (activations exceed the float16 range)",
+    "detail": "Reproduces on CUDA too, so not ROCm-specific, and not a conversion bug (float32 compute matches HF). The models exceed the float16 range: gptneox (pythia-160m) attention logits reach 68176 at layer 10 (fp16 max 65504) -> inf -> NaN softmax; pegasus-xsum encoder hidden states reach 79011/88704 at layers 14/15. HF avoids both (SDPA / fp16 clamp), CT2 does not. bfloat16 recovers pegasus (14.18 vs 16.19 float32) but gptneox only partly (1.78 vs 12.29). Probes in investigations/fp16-overflow/.",
     "commit": "",
-    "device": "ROCM (gfx1151)",
+    "device": "ROCM (gfx1151), CUDA (Tesla T4)",
     "compute_type": "float16"
   },
   {

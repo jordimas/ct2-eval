@@ -17,6 +17,7 @@
     "pegasus":    {"hf": "google/pegasus-xsum", "task": "summarization", "metric": "rougeL"},
     "whisper":    {"hf": "openai/whisper-tiny", "task": "asr", "metric": "wer"},
     "wav2vec2":   {"hf": "facebook/wav2vec2-large-960h-lv60-self", "task": "asr", "metric": "wer"},
+    "wav2vec2bert": {"hf": "hf-audio/wav2vec2-bert-CV16-en", "task": "asr", "metric": "wer", "max_mismatch": 5},
     "gpt2":       {"hf": "gpt2", "task": "lm", "metric": "squad_f1"},
     "opt":        {"hf": "facebook/opt-125m", "task": "lm", "metric": "squad_f1"},
     "bloom":      {"hf": "bigscience/bloom-560m", "task": "lm", "metric": "squad_f1"},

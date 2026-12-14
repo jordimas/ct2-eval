@@ -38,6 +38,14 @@ def passes(higher, score, ref, tol):
     return score >= ref * (1 - tol) if higher else score <= ref * (1 + tol)
 
 
+def _ref_payload(score, hf_out):
+    """HF reference cache entry; ASR transcripts are kept for the mismatch check."""
+    p = {"score": score}
+    if isinstance(hf_out, list) and all(isinstance(x, str) for x in hf_out):
+        p["outputs"] = hf_out
+    return p
+
+
 def child(args):
     import random
     import numpy as np
@@ -72,11 +80,11 @@ def child(args):
         if "error" in ref:
             raise SystemExit(f"HF reference failed: {ref['error']}")
         ref_score = ref["score"]
-        hf_out = None
+        hf_out = ref.get("outputs")
     else:
         hf_out = task["hf"](cfg, data, hf_dev)
         ref_score = scorer(hf_out, data, hf_out)
-        ref_file.write_text(json.dumps({"score": ref_score}))
+        ref_file.write_text(json.dumps(_ref_payload(ref_score, hf_out)))
 
     # 3. CT2 run: warm-up, then timed runs
     outs = go()
@@ -84,11 +92,16 @@ def child(args):
     for _ in range(args.runs):
         t = time.time(); outs = go(); times.append(time.time() - t)
     score = scorer(outs, data, hf_out)
+    mismatch = None
+    if cfg["task"] == "asr" and isinstance(hf_out, list) and len(hf_out) == len(outs):
+        # % of utterances whose transcript differs from the HF one: much more
+        # sensitive to numerical bugs than WER, which can hide logit errors
+        mismatch = 100 * sum(a != b for a, b in zip(outs, hf_out)) / len(outs)
     print("RESULT " + json.dumps(dict(
         model=name, quant=quant, device=args.device, metric=cfg["metric"],
         score=score, ref=ref_score, higher=higher, n=n,
         items_per_s=len(data[next(iter(data))]) / statistics.median(times),
-        convert_s=convert_s)))
+        convert_s=convert_s, mismatch=mismatch)))
 
 
 def main():
@@ -157,10 +170,17 @@ def main():
                 ok &= passes(r["higher"], r["score"], base, tol)
             if args.update_baselines:
                 baselines[key(name, q, args.device)] = r["score"]
+            max_mm = MODELS[name].get("max_mismatch")
+            if max_mm is not None:
+                if r.get("mismatch") is None:
+                    ok = False  # reference cached without transcripts: rerun hf_baseline.py --force
+                else:
+                    ok &= r["mismatch"] <= max_mm
             r["convert"] = r["infer"] = "ok"
             r["status"] = "PASS" if ok else "FAIL"
             r["log"] = log.name
-            print(f"{name}/{q}: {r['status']} ({r['metric']}={r['score']:.4f}, ref={r['ref']:.4f})", flush=True)
+            print(f"{name}/{q}: {r['status']} ({r['metric']}={r['score']:.4f}, ref={r['ref']:.4f}"
+                  + (f", transcripts differing from HF={r['mismatch']:.1f}%" if r.get("mismatch") is not None else "") + ")", flush=True)
             failed += not ok
             rows.append(r)
 

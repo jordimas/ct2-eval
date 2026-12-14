@@ -189,6 +189,18 @@ def asr_run_ct2(model_dir, cfg, data, dev, threads):
                 outs.append(_norm(proc.decode(r.sequences_ids[0], skip_special_tokens=True)))
             return outs
         return go
+    if "wav2vec2-bert" in cfg["hf"]:
+        model = ctranslate2.models.Wav2Vec2Bert(model_dir, device=dev, intra_threads=threads)
+
+        def go_bert():
+            outs = []
+            for a in data["audio"]:
+                f = np.ascontiguousarray(
+                    proc(a, sampling_rate=16000, return_tensors="np").input_features)
+                logits = _to_np(model.encode(ctranslate2.StorageView.from_array(f)))
+                outs.append(_norm(proc.decode(logits[0].argmax(-1))))
+            return outs
+        return go_bert
     # wav2vec2 (CTC): argmax over encoder logits, then CTC collapse via processor
     model = ctranslate2.models.Wav2Vec2(model_dir, device=dev, intra_threads=threads)
 

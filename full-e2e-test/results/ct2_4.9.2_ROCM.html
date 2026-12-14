@@ -16,6 +16,8 @@
 <tr><td>distilbert (int8_float16, cuda)</td><td>spearman</td><td>46.62</td><td>47.96</td></tr>
 <tr><td>falcon (float16, cuda)</td><td>squad_f1</td><td>70.49</td><td>71.32</td></tr>
 <tr><td>falcon (int8_float16, cuda)</td><td>squad_f1</td><td>74.80</td><td>71.32</td></tr>
+<tr><td>gemma (float16, cuda)</td><td>squad_f1</td><td>83.00</td><td>83.13</td></tr>
+<tr><td>gemma (int8_float16, cuda)</td><td>squad_f1</td><td>81.40</td><td>83.13</td></tr>
 <tr><td>gpt2 (float16, cuda)</td><td>squad_f1</td><td>19.40</td><td>17.90</td></tr>
 <tr class="fail"><td>gpt2 (int8_float16, cuda)</td><td>squad_f1</td><td>2.76 FAIL</td><td>17.90</td></tr>
 <tr class="fail"><td>gptneox (float16, cuda)</td><td>squad_f1</td><td>0.00 FAIL</td><td>14.55</td></tr>
@@ -28,12 +30,16 @@
 <tr><td>marian (int8_float16, cuda)</td><td>bleu</td><td>31.75</td><td>31.86</td></tr>
 <tr><td>mbart (float16, cuda)</td><td>bleu</td><td>22.67</td><td>23.50</td></tr>
 <tr><td>mbart (int8_float16, cuda)</td><td>bleu</td><td>23.49</td><td>23.50</td></tr>
+<tr><td>mistral (float16, cuda)</td><td>squad_f1</td><td>85.16</td><td>86.43</td></tr>
+<tr><td>mistral (int8_float16, cuda)</td><td>squad_f1</td><td>86.43</td><td>86.43</td></tr>
 <tr><td>nllb (float16, cuda)</td><td>bleu</td><td>41.54</td><td>41.83</td></tr>
 <tr><td>nllb (int8_float16, cuda)</td><td>bleu</td><td>41.68</td><td>41.83</td></tr>
 <tr><td>opt (float16, cuda)</td><td>squad_f1</td><td>20.43</td><td>20.06</td></tr>
 <tr><td>opt (int8_float16, cuda)</td><td>squad_f1</td><td>23.25</td><td>20.06</td></tr>
 <tr class="fail"><td>pegasus (float16, cuda)</td><td>rougeL</td><td>0.00 FAIL</td><td>14.91</td></tr>
 <tr class="fail"><td>pegasus (int8_float16, cuda)</td><td>rougeL</td><td>7.66 FAIL</td><td>14.91</td></tr>
+<tr class="fail"><td>phi (float16, cuda)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>phi (int8_float16, cuda)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
 <tr><td>qwen2 (float16, cuda)</td><td>squad_f1</td><td>81.81</td><td>81.63</td></tr>
 <tr><td>qwen2 (int8_float16, cuda)</td><td>squad_f1</td><td>79.51</td><td>81.63</td></tr>
 <tr><td>t5 (float16, cuda)</td><td>bleu</td><td>29.06</td><td>29.02</td></tr>

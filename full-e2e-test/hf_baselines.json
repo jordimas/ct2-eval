@@ -17,6 +17,12 @@
     "score": 71.32380952380953,
     "seconds": 725.5571851730347
   },
+  "gemma/cpu/100": {
+    "hf": "google/gemma-2b",
+    "metric": "squad_f1",
+    "score": 83.13333333333334,
+    "seconds": 956.720832824707
+  },
   "gpt2/cpu/100": {
     "hf": "gpt2",
     "metric": "squad_f1",
@@ -41,6 +47,12 @@
     "score": 23.504372881534554,
     "seconds": 247.73646450042725
   },
+  "mistral/cpu/100": {
+    "hf": "mistralai/Mistral-7B-v0.1",
+    "metric": "squad_f1",
+    "score": 86.42857142857144,
+    "seconds": 2645.9902794361115
+  },
   "opt/cpu/100": {
     "hf": "facebook/opt-125m",
     "metric": "squad_f1",
@@ -52,6 +64,12 @@
     "metric": "rougeL",
     "score": 14.912529541535669,
     "seconds": 468.0883593559265
+  },
+  "phi/cpu/100": {
+    "hf": "microsoft/phi-2",
+    "metric": "squad_f1",
+    "score": 87.02857142857142,
+    "seconds": 1043.7105977535248
   },
   "qwen2/cpu/100": {
     "hf": "Qwen/Qwen2.5-0.5B",
@@ -70,6 +88,12 @@
     "metric": "wer",
     "score": 5.304347826086957,
     "seconds": 39.270246505737305
+  },
+  "wav2vec2bert/cpu/100": {
+    "hf": "hf-audio/wav2vec2-bert-CV16-en",
+    "metric": "wer",
+    "score": 10.695652173913043,
+    "seconds": 68.92640376091003
   },
   "whisper/cpu/100": {
     "hf": "openai/whisper-tiny",

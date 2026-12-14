@@ -23,6 +23,8 @@ def render(json_path):
         else:
             metric = r["metric"]
             score = f"{r['score']:.2f}" + ("" if r["status"] == "PASS" else " FAIL")
+            if r.get("mismatch") is not None:
+                score += f" (transcripts differing from HF: {r['mismatch']:.1f}%)"
             ref = f"{r['ref']:.2f}"
         cls = "" if r["status"] == "PASS" else ' class="fail"'
         cells.append("<tr{}><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
@@ -36,7 +38,8 @@ def render(json_path):
 
 def recheck(json_path):
     """Recompute PASS/FAIL from stored score/ref with the current tolerances in models.json."""
-    TOLERANCE = json.loads((TEMPLATE.parent / "models.json").read_text())["tolerance"]
+    cfg = json.loads((TEMPLATE.parent / "models.json").read_text())
+    TOLERANCE = cfg["tolerance"]
     json_path = Path(json_path)
     rows = json.loads(json_path.read_text())
     for r in rows:
@@ -44,6 +47,9 @@ def recheck(json_path):
             continue
         tol = TOLERANCE[r["quant"]]
         ok = r["score"] >= r["ref"] * (1 - tol) if r["higher"] else r["score"] <= r["ref"] * (1 + tol)
+        max_mm = cfg["models"].get(r["model"], {}).get("max_mismatch")
+        if max_mm is not None:
+            ok = ok and r.get("mismatch") is not None and r["mismatch"] <= max_mm
         r["status"] = "PASS" if ok else "FAIL"
     json_path.write_text(json.dumps(rows, indent=2))
 
