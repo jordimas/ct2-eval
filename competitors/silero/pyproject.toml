@@ -1,0 +1,5 @@
+[project]
+name = "silero-bench"
+version = "0"
+requires-python = ">=3.10"
+dependencies = ["numpy", "psutil", "soundfile", "datasets", "onnx", "onnxruntime", "faster-whisper>=1.2.1"]
