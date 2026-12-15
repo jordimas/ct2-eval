@@ -5,7 +5,8 @@
   },
   "default_quantizations": {
     "cpu": ["float32", "int8"],
-    "cuda": ["float16", "int8_float16"]
+    "cuda": ["float16", "int8_float16"],
+    "mps": ["float32", "float16"]
   },
   "models": {
     "marian":     {"hf": "Helsinki-NLP/opus-mt-en-ca", "task": "translation", "metric": "bleu"},

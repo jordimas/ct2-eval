@@ -25,6 +25,8 @@ BASELINES = HERE / "baselines.json"
 def detect_platform(device):
     """ROCM | CUDA | cpu_intel | cpu_arm (MPS only via --platform: CT2 itself runs on CPU there)."""
     import platform, shutil
+    if device == "mps":
+        return "MPS"
     if device == "cuda":
         rocm = shutil.which("rocminfo") and not shutil.which("nvidia-smi")
         return "ROCM" if rocm else "CUDA"
@@ -141,7 +143,7 @@ def flush_results(rows, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"])
     ap.add_argument("--only", default="", help="comma-separated model names")
     ap.add_argument("--quant", default="", help="comma-separated, overrides defaults")
     ap.add_argument("--include-big", action="store_true", help="7B-class models")
