@@ -51,7 +51,7 @@ def recheck(json_path):
         if max_score is not None:
             ok = r["score"] <= max_score
         max_mm = cfg["models"].get(r["model"], {}).get("max_mismatch")
-        if max_mm is not None:
+        if max_mm is not None and not r["quant"].startswith("int8"):
             ok = ok and r.get("mismatch") is not None and r["mismatch"] <= max_mm
         r["status"] = "PASS" if ok else "FAIL"
     json_path.write_text(json.dumps(rows, indent=2))

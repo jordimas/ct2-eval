@@ -229,7 +229,16 @@ def asr_run_ct2(model_dir, cfg, data, dev, threads):
 
 def asr_run_hf(cfg, data, dev):
     import torch
-    from transformers import AutoProcessor, pipeline
+    from transformers import AutoProcessor, Wav2Vec2BertForCTC, pipeline
+    if "wav2vec2-bert" in cfg["hf"]:  # same greedy CTC decode as the CT2 path: the pipeline's
+        proc = AutoProcessor.from_pretrained(cfg["hf"])  # post-processing alone differs on ~4% of utterances
+        m = Wav2Vec2BertForCTC.from_pretrained(cfg["hf"]).to(dev).eval()
+        outs = []
+        for a in data["audio"]:
+            f = proc(a, sampling_rate=16000, return_tensors="pt").input_features.to(dev)
+            with torch.no_grad():
+                outs.append(_norm(proc.decode(m(f).logits.argmax(-1)[0].cpu())))
+        return outs
     p = pipeline("automatic-speech-recognition", model=cfg["hf"],
                  device=0 if dev == "cuda" else -1,
                  generate_kwargs={"num_beams": 4, "language": "en", "task": "transcribe"}
