@@ -62,7 +62,7 @@ jobs:
           art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1)
           echo "using artifact $art"
           gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D ct2-artifact
-          py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
+          py=$(uv run --no-project python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
           echo "wheel=$(ls ct2-artifact/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
 
       - name: Install and convert model

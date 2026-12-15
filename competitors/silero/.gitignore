@@ -4,3 +4,4 @@ data/
 models/
 ct2-artifact/
 results/
+uv.lock
