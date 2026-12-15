@@ -3,7 +3,7 @@ CT2_REPO ?= jordimas/CTranslate2
 CT2_RUN  ?= 49474074106
 CT2_WHEEL ?=
 # Wheel artifact of the run (python-wheels-<OS>-<arch>)
-ARTIFACT ?= python-wheels-Linux-x86_64
+ARTIFACT ?= python-wheels-Linux-auto64
 PYTAG    := $(shell uv run --no-sync python -c 'import sys;print(f"cp{sys.version_info.major}{sys.version_info.minor}")')
 
 .DEFAULT_GOAL := help

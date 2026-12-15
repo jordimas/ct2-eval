@@ -1,0 +1,88 @@
+name: silero-benchmark
+
+# Silero VAD v6: CTranslate2 SileroVAD (wheel built by a CI run of the jordimas/CTranslate2 silero PR) vs onnxruntime, the engine behind faster-whisper's VAD.
+# Results: job summary + results artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes of distinct FLEURS en_us audio
+        default: "30"
+        type: string
+      runs:
+        description: Timed runs per engine
+        default: "20"
+        type: string
+  push:
+    branches: [silero-bench]
+    paths: [.github/workflows/silero-benchmark.yml]  # lets the workflow run from a branch before it is on main
+
+env:
+  CT2_NEW_REPO: jordimas/CTranslate2
+  CT2_NEW_RUN: "49474074106"  # CI run whose python-wheels-* artifacts are benchmarked
+
+jobs:
+  silero-benchmark:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, macos-15]
+    permissions:
+      contents: read
+    env:
+      MINUTES: ${{ inputs.minutes || '30' }}
+      RUNS: ${{ inputs.runs || '20' }}
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+        working-directory: competitors/silero
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install make (Windows)
+        if: runner.os == 'Windows'
+        run: choco install make -y --no-progress
+
+      - name: Download CTranslate2 wheel
+        id: wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ matrix.os }}" in
+            ubuntu-22.04-arm) pat='Linux-aarch64' ;;
+            ubuntu*) pat='python-wheels-Linux-auto64' ;;
+            windows*) pat='python-wheels-Windows-auto64' ;;
+            macos*) pat='macOS-arm64' ;;
+          esac
+          art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1)
+          echo "using artifact $art"
+          gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D ct2-artifact
+          py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
+          echo "wheel=$(ls ct2-artifact/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Install and convert model
+        run: |
+          make install-ct2 CT2_WHEEL="${{ steps.wheel.outputs.wheel }}"
+          uv run --no-sync python -c "import ctranslate2; print('ctranslate2', ctranslate2.__version__, ctranslate2.__file__)"
+          make ct2-model
+
+      - name: Run benchmark
+        run: uv run --no-sync bench.py --minutes "$MINUTES" --runs "$RUNS" 2>&1 | tee bench.log
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### Silero VAD on ${{ matrix.os }}"; echo '```'; cat bench.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: silero-benchmark-report-${{ matrix.os }}
+          path: |
+            competitors/silero/results/results.json
+            competitors/silero/bench.log
