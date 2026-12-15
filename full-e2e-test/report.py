@@ -47,6 +47,9 @@ def recheck(json_path):
             continue
         tol = TOLERANCE[r["quant"]]
         ok = r["score"] >= r["ref"] * (1 - tol) if r["higher"] else r["score"] <= r["ref"] * (1 + tol)
+        max_score = cfg["models"].get(r["model"], {}).get("max_score")
+        if max_score is not None:
+            ok = r["score"] <= max_score
         max_mm = cfg["models"].get(r["model"], {}).get("max_mismatch")
         if max_mm is not None:
             ok = ok and r.get("mismatch") is not None and r["mismatch"] <= max_mm

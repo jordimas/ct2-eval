@@ -24,6 +24,7 @@ model family the converters support, with a quality metric per task.
    | summarization | BART, Pegasus | ROUGE-L |
    | asr | Whisper, Wav2Vec2 | WER (jiwer) |
    | lm (decoder-only) | GPT-2, GPT-NeoX, OPT, BLOOM, Falcon, Llama, Mistral, Phi, Qwen2, Gemma | few-shot extractive QA on SQuAD, F1 (greedy `generate_batch`) |
+   | tts (Drama 3) | Drama 3 (`fishaudio/drama-3`, 41 GB, `big`) | FLORES English sentences synthesized by `ctranslate2.models.Drama3`, transcribed by whisper-tiny, round-trip WER. No HF implementation exists, so the reference is the ground-truth text and the pass criterion is the absolute `max_score` ceiling in `models.json` (15 WER) instead of the relative tolerance. Needs a local checkpoint (`local_snapshot`) and per-model `quants` (float32, int8_float32 on CPU). |
    | encoder | BERT, DistilBERT, XLM-R | semantic similarity on STS-B, Spearman of cosine(mean-pooled embeddings) vs gold |
 
 4. **Pass criteria**: CT2 score must not be worse than the HF reference by more

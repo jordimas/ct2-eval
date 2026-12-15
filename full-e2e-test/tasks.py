@@ -359,17 +359,66 @@ def score_spearman(outs, data, hf):
     return 100 * float(spearmanr(cos, data["gold"]).correlation)
 
 
+# ------------------------------------------- TTS: round-trip WER (Drama 3)
+def tts_load(cfg, n):
+    return dict(ref=[_norm(s) for s in _lines(FLORES / "flores200.eng", n)],
+                text=_lines(FLORES / "flores200.eng", n))
+
+
+def tts_run_ct2(model_dir, cfg, data, dev, threads):
+    """Synthesize each sentence with Drama3, then transcribe with the ASR model."""
+    import ctranslate2
+    from tokenizers import Tokenizer
+    from transformers import pipeline
+    tk = Tokenizer.from_file(str(Path(model_dir) / "tokenizer.json"))
+    tk.no_padding(); tk.no_truncation()
+    model = ctranslate2.models.Drama3(model_dir, device=dev, intra_threads=threads,
+                                      compute_type="default")
+    asr = pipeline("automatic-speech-recognition", model=cfg["asr_hf"], device=-1)
+
+    def prompt(text):
+        segs = ("<|im_start|>system\n", "convert the provided text to speech", "<|im_end|>\n",
+                "<|im_start|>user\n", "<|speaker:0|> " + text, "<|im_end|>\n",
+                "<|im_start|>assistant\n<|voice|>")
+        ids = [i for s in segs for i in tk.encode(s).ids]
+        rows = np.zeros((len(ids), 11), dtype=np.int32)
+        rows[:, 0] = ids
+        return rows
+
+    def go():
+        outs = []
+        for text in data["text"]:
+            res = model.generate(prompt(text), max_frames=1024, seed=SEED)
+            audio = np.asarray(res["audio"], dtype=np.float32)
+            from math import gcd
+            from scipy.signal import resample_poly
+            sr = int(res["sample_rate"]); g = gcd(sr, 16000)
+            audio = resample_poly(audio, 16000 // g, sr // g).astype(np.float32)
+            a = asr({"array": audio, "sampling_rate": 16000},
+                    generate_kwargs={"language": "en", "task": "transcribe"})
+            outs.append(_norm(a["text"]))
+        return outs
+    return go
+
+
+def tts_run_hf(cfg, data, dev):
+    # No HF implementation exists; the reference is the ground-truth text, so the
+    # reference WER is 0 and models.json's absolute `max_score` is the pass criterion.
+    return list(data["ref"])
+
+
 # metric name (as used in models.json) -> (scorer, higher_is_better)
 METRICS = {
     "bleu": (score_bleu, True), "chrf": (score_chrf, True),
     "rougeL": (score_rougeL, True), "wer": (score_wer, False),
-    "squad_f1": (score_squad_f1, True), "spearman": (score_spearman, True),
+    "tts_wer": (score_wer, False), "squad_f1": (score_squad_f1, True), "spearman": (score_spearman, True),
 }
 
 TASKS = {
     "translation":   dict(load=translation_load, ct2=translation_run_ct2, hf=translation_run_hf),
     "summarization": dict(load=summ_load, ct2=summ_run_ct2, hf=summ_run_hf),
     "asr":           dict(load=asr_load, ct2=asr_run_ct2, hf=asr_run_hf),
+    "tts":           dict(load=tts_load, ct2=tts_run_ct2, hf=tts_run_hf),
     "lm":            dict(load=lm_load, ct2=lm_run_ct2, hf=lm_run_hf),
     "encoder":       dict(load=enc_load, ct2=enc_run_ct2, hf=enc_run_hf),
 }

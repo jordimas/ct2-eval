@@ -6,6 +6,7 @@ Child mode (--child name:quant): convert, run, score, print a JSON line.
 import argparse
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -60,7 +61,22 @@ def child(args):
     out_dir = WORK / f"{name}-{quant}"
     t0 = time.time()
     if not (out_dir / "model.bin").exists():
-        subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", cfg["hf"],
+        src = cfg["hf"]
+        if cfg.get("local_snapshot"):  # converter needs a local checkpoint dir (e.g. Drama 3)
+            from huggingface_hub import snapshot_download
+            snap = Path(snapshot_download(src))
+            # the Drama 3 converter rejects symlinks (HF cache layout): hard-link real files
+            src_dir = WORK / ("src-" + name)
+            src_dir.mkdir(exist_ok=True)
+            for f in snap.iterdir():
+                dst = src_dir / f.name
+                if not dst.exists():
+                    try:
+                        os.link(f.resolve(), dst)
+                    except OSError:
+                        shutil.copy2(f.resolve(), dst)
+            src = str(src_dir)
+        subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", src,
                         "--output_dir", str(out_dir), "--quantization", quant,
                         "--force"], check=True, stdout=subprocess.DEVNULL)
     convert_s = time.time() - t0
@@ -144,7 +160,7 @@ def main():
     for name in names:
         if MODELS[name].get("big") and not args.include_big and not args.only:
             continue
-        for q in quants:
+        for q in ([x for x in args.quant.split(",") if x] or MODELS[name].get("quants", {}).get(args.device) or quants)[:1 if args.quick else None]:
             cmd = [sys.executable, __file__, "--child", f"{name}:{q}",
                    "--device", args.device, "--threads", str(args.threads),
                    "--runs", str(args.runs), "--num-samples", str(args.num_samples)]
@@ -164,7 +180,9 @@ def main():
                 continue
             r = json.loads(line[7:])
             tol = TOLERANCE[q]
-            ok = passes(r["higher"], r["score"], r["ref"], tol)
+            max_score = MODELS[name].get("max_score")  # absolute ceiling (no HF reference, e.g. TTS)
+            ok = (r["score"] <= max_score if max_score is not None
+                  else passes(r["higher"], r["score"], r["ref"], tol))
             base = baselines.get(key(name, q, args.device))
             if base is not None:
                 ok &= passes(r["higher"], r["score"], base, tol)
