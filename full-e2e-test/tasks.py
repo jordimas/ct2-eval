@@ -122,7 +122,8 @@ def summ_run_ct2(model_dir, cfg, data, dev, threads):
     import ctranslate2
     tok = _tok(cfg)
     tr = ctranslate2.Translator(model_dir, device=dev, intra_threads=threads)
-    toks = [tok.convert_ids_to_tokens(tok.encode(s, truncation=True, max_length=512))
+    prefix = cfg.get("prefix", "")
+    toks = [tok.convert_ids_to_tokens(tok.encode(prefix + s, truncation=True, max_length=512))
             for s in data["src"]]
 
     def go():
@@ -140,7 +141,8 @@ def summ_run_hf(cfg, data, dev):
     m = AutoModelForSeq2SeqLM.from_pretrained(cfg["hf"]).to(dev).eval()
     outs = []
     for i in range(0, len(data["src"]), 8):
-        x = tok(data["src"][i:i + 8], return_tensors="pt", padding=True,
+        b = [cfg.get("prefix", "") + s for s in data["src"][i:i + 8]]
+        x = tok(b, return_tensors="pt", padding=True,
                 truncation=True, max_length=512).to(dev)
         with torch.no_grad():
             y = m.generate(**x, num_beams=4, max_new_tokens=128)
@@ -300,6 +302,72 @@ def score_squad_f1(outs, data, hf):
                                 for o, gs in zip(outs, data["answers"])]))
 
 
+# ------------------------------------- LM long: long-prompt greedy agreement vs HF
+# Prompts are `prompt_tokens` long (set per model past its sliding window) and the
+# model continues them greedily for LONG_NEW tokens; this exercises prefill chunking,
+# sliding-window / local attention and the KV cache, which the short SQuAD task never does.
+LONG_NEW = 64
+LONG_MAX_DOCS = 6  # long prompts are slow, so cap the number of documents
+LONG_SUFFIX = "\n\nSummary of the text above:"
+
+
+def lm_long_load(cfg, n):
+    from datasets import load_dataset
+    tok = _tok(cfg)
+    target = cfg["prompt_tokens"]
+    ds = load_dataset("rajpurkar/squad", split="validation[:4000]")
+    contexts = list(dict.fromkeys(r["context"] for r in ds))  # unique, ordered
+    suffix = tok.encode(LONG_SUFFIX, add_special_tokens=False)
+    ids, i = [], 0
+    for d in range(min(n, LONG_MAX_DOCS)):
+        text, k = "", i
+        while True:  # concatenate contexts until the document is long enough
+            text += contexts[k] + "\n\n"
+            k += 1
+            if len(tok.encode(text)) >= target - len(suffix):
+                break
+        i = k
+        ids.append(tok.encode(text)[:target - len(suffix)] + suffix)
+    return dict(ids=ids)
+
+
+def lm_long_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    tok = _tok(cfg)
+    g = ctranslate2.Generator(model_dir, device=dev, intra_threads=threads)
+    toks = [tok.convert_ids_to_tokens(x) for x in data["ids"]]
+
+    def go():
+        res = g.generate_batch(toks, max_length=LONG_NEW, sampling_topk=1,
+                               include_prompt_in_result=False, max_batch_size=1)
+        return [tok.decode(r.sequences_ids[0], skip_special_tokens=True) for r in res]
+    return go
+
+
+def lm_long_run_hf(cfg, data, dev):
+    import torch
+    from transformers import AutoModelForCausalLM
+    tok = _tok(cfg)
+    m = AutoModelForCausalLM.from_pretrained(cfg["hf"], torch_dtype=torch.float32).to(dev).eval()
+    outs = []
+    for ids in data["ids"]:
+        x = torch.tensor([ids], device=dev)
+        with torch.no_grad():
+            y = m.generate(x, do_sample=False, max_new_tokens=LONG_NEW,
+                           pad_token_id=tok.eos_token_id)
+        outs.append(tok.decode(y[0, x.shape[1]:], skip_special_tokens=True))
+    return outs
+
+
+def score_token_agree(outs, data, hf):
+    """% of the HF continuation reproduced by CT2 (word-level sequence match)."""
+    import difflib
+    return 100 * float(np.mean([
+        difflib.SequenceMatcher(None, o.split(), h.split(), autojunk=False).ratio()
+        if h.split() else float(not o.split())
+        for o, h in zip(outs, hf)]))
+
+
 # ------------------------------------------- encoder: semantic similarity (STS-B)
 def enc_load(cfg, n):
     from datasets import load_dataset
@@ -411,7 +479,7 @@ def tts_run_hf(cfg, data, dev):
 METRICS = {
     "bleu": (score_bleu, True), "chrf": (score_chrf, True),
     "rougeL": (score_rougeL, True), "wer": (score_wer, False),
-    "tts_wer": (score_wer, False), "squad_f1": (score_squad_f1, True), "spearman": (score_spearman, True),
+    "tts_wer": (score_wer, False), "squad_f1": (score_squad_f1, True), "token_agree": (score_token_agree, True), "spearman": (score_spearman, True),
 }
 
 TASKS = {
@@ -420,5 +488,6 @@ TASKS = {
     "asr":           dict(load=asr_load, ct2=asr_run_ct2, hf=asr_run_hf),
     "tts":           dict(load=tts_load, ct2=tts_run_ct2, hf=tts_run_hf),
     "lm":            dict(load=lm_load, ct2=lm_run_ct2, hf=lm_run_hf),
+    "lm_long":       dict(load=lm_long_load, ct2=lm_long_run_ct2, hf=lm_long_run_hf),
     "encoder":       dict(load=enc_load, ct2=enc_run_ct2, hf=enc_run_hf),
 }

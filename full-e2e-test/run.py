@@ -58,7 +58,7 @@ def child(args):
     data = task["load"](cfg, n)
 
     # 1. convert
-    out_dir = WORK / f"{name}-{quant}"
+    out_dir = WORK / f"{cfg.get('convert_as', name)}-{quant}"  # *_long entries reuse the base model conversion
     t0 = time.time()
     if not (out_dir / "model.bin").exists():
         src = cfg["hf"]
