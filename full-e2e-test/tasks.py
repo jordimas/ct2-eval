@@ -206,8 +206,9 @@ def asr_run_ct2(model_dir, cfg, data, dev, threads):
         def go_bert():
             outs = []
             for a in data["audio"]:
-                f = np.ascontiguousarray(
-                    proc(a, sampling_rate=16000, return_tensors="np").input_features)
+                inputs = proc(a, sampling_rate=16000, return_tensors="np")
+                valid_length = int(inputs.attention_mask[0].sum())
+                f = np.ascontiguousarray(inputs.input_features[:, :valid_length])
                 logits = _to_np(model.encode(ctranslate2.StorageView.from_array(f)))
                 outs.append(_norm(proc.decode(logits[0].argmax(-1))))
             return outs
