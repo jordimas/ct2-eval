@@ -24,9 +24,9 @@ on:
         type: string
 
 env:
-  CT2_VERSIONS: "4.9.3"
+  CT2_VERSIONS: "4.8.3"
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "50089387483"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
+  CT2_NEW_RUN: "50089387483"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@v4.8.4"
 
 jobs:
   t5gemma-benchmark:
@@ -61,7 +61,7 @@ jobs:
 
       - name: Install CTranslate2 and convert models
         run: |
-          make install-ct2 CT2_VERSION=4.9.3
+          make install-ct2 CT2_VERSION=4.8.3
           make ct2-models MODELS="${MODELS//,/ }"
 
       # One ephemeral environment per CTranslate2 version. bench.py does not resume, so with
@@ -103,7 +103,7 @@ jobs:
           WHEEL: ${{ steps.newwheel.outputs.wheel }}
         run: |
           uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; print('new build:', ctranslate2.__version__, ctranslate2.__file__)"
-          uv run --with "$WHEEL" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@new" \
+          uv run --with "$WHEEL" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@v4.8.4" \
             --models "$MODELS" --beams "$BEAMS" --segments "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Summary
