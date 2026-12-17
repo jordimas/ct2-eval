@@ -163,7 +163,7 @@ BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
 
 
 def base(b):
-    return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
+    return b.split("@")[0]  # "ct2@4.9.3": CTranslate2, expected to be installed at that version
 
 
 # cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only

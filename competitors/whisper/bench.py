@@ -193,7 +193,7 @@ BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt
 
 
 def base(b):
-    return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
+    return b.split("@")[0]  # "ct2@4.9.3": CTranslate2, expected to be installed at that version
 # Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
 COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
            "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},

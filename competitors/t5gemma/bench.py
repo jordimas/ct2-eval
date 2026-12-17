@@ -121,7 +121,7 @@ BACKENDS = {"hf": hf, "ct2": ct2}
 
 
 def base(b):
-    return b.split("@")[0]  # "ct2@4.9.2": CTranslate2, expected to be installed at that version
+    return b.split("@")[0]  # "ct2@4.9.3": CTranslate2, expected to be installed at that version
 
 
 COMPUTE = {"cpu": {"hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]}, "cuda": {"hf": ["fp16"], "ct2": ["fp16", "int8"]}, "mps": {"hf": ["fp16"]}}  # mps: Apple GPU, PyTorch only

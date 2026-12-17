@@ -1,5 +1,5 @@
 MODELS ?= t5gemma-b-b-prefixlm-it t5gemma-2b-2b-prefixlm-it
-CT2_VERSION ?= 4.9.2
+CT2_VERSION ?= 4.9.3
 CT2_WHEEL   ?=
 
 .DEFAULT_GOAL := help

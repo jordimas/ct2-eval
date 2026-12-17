@@ -7,7 +7,7 @@ llama.cpp is not included: it has no T5Gemma architecture (only T5 and the T5 en
 ## Setup
 
 ```sh
-make install-ct2    # CTranslate2 4.9.2 (CT2_VERSION=x.y.z or CT2_WHEEL=path/to/file.whl)
+make install-ct2    # CTranslate2 4.9.3 (CT2_VERSION=x.y.z or CT2_WHEEL=path/to/file.whl)
 make ct2-models     # convert the models to CTranslate2 (float16 weights); MODELS="t5gemma-b-b-prefixlm-it" to select
 ```
 
@@ -25,6 +25,6 @@ uv run bench.py --device cpu --compute int8
 | cpu | fp32, int8 (torch dynamic quantization) | fp32, int8 |
 | cuda | fp16 | fp16, int8 |
 
-Options: `--backends hf,ct2` (`ct2@4.9.2` also checks the installed version), `--models`, `--beams`, `--segments`, `--max-len`, `--batch`, `--threads`, `--runs`.
+Options: `--backends hf,ct2` (`ct2@4.9.3` also checks the installed version), `--models`, `--beams`, `--segments`, `--max-len`, `--batch`, `--threads`, `--runs`.
 
 Prompt: `Translate English to Spanish: <text>\nSpanish:`, generation stops at `<eos>`, `<end_of_turn>` or a newline. Results go to `results/` (`results.json`, `results.html`, one hypothesis file per run). `uv run python -I summary.py results/results.json` prints a markdown summary.

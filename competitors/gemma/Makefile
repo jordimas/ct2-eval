@@ -9,7 +9,7 @@ JOBS        ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 # MSVC (Windows) is multi-config: binaries land in build/bin/Release/*.exe
 BINDIR      := llama.cpp/build/bin$(if $(filter Windows_NT,$(OS)),/Release)
 EXE         := $(if $(filter Windows_NT,$(OS)),.exe)
-CT2_VERSION ?= 4.9.2
+CT2_VERSION ?= 4.9.3
 CT2_WHEEL   ?=
 
 # BACKEND=cpu|cuda|hip|vulkan; auto-detected when not set.

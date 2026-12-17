@@ -9,7 +9,7 @@ Decoder-only counterpart of the [t5gemma](../t5gemma) benchmark, mirroring the `
 ```sh
 make build-llama-cpp     # clone llama.cpp (pinned tag) and build llama-completion (GPU backend auto-detected)
 make llama-cpp-models    # convert the model to GGUF (f16) and quantize it to q8_0 (int8)
-make install-ct2         # CTranslate2 4.9.2 (CT2_VERSION=x.y.z or CT2_WHEEL=path/to/file.whl)
+make install-ct2         # CTranslate2 4.9.3 (CT2_VERSION=x.y.z or CT2_WHEEL=path/to/file.whl)
 make ct2-models          # convert the model to CTranslate2 (float32 weights)
 ```
 
@@ -27,6 +27,6 @@ uv run bench.py --device cpu --compute int8
 | cpu | fp16 weights, int8 (q8_0) | fp32, int8 (torch dynamic quantization) | fp32, int8 |
 | cuda | fp16, int8 (q8_0) | fp16 | fp16, int8 |
 
-Options: `--backends cpp,hf,ct2` (`ct2@4.9.2` also checks the installed version), `--prompts`, `--max-new`, `--threads`, `--runs`.
+Options: `--backends cpp,hf,ct2` (`ct2@4.9.3` also checks the installed version), `--prompts`, `--max-new`, `--threads`, `--runs`.
 
 Throughput counts generated tokens only, and llama.cpp time is `prompt eval + eval` as reported by `llama-completion` (model load excluded). Results go to `results/` (`results.json`, `results.html`, one generation file per engine). `uv run python -I summary.py results/results.json` prints a markdown summary.

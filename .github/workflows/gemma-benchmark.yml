@@ -1,6 +1,6 @@
 name: gemma-benchmark
 
-# Compares llama.cpp, HF transformers and CTranslate2 4.9.2 on Gemma 3 270M generation (tokens/s, SQuAD F1).
+# Compares llama.cpp, HF transformers and CTranslate2 4.9.3 on Gemma 3 270M generation (tokens/s, SQuAD F1).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
 
 env:
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "48267318058"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
+  CT2_NEW_RUN: "50089387483"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new"
 
 jobs:
   gemma-benchmark:
@@ -68,7 +68,7 @@ jobs:
       - name: Convert models
         run: |
           make llama-cpp-models
-          make install-ct2 CT2_VERSION=4.9.2
+          make install-ct2 CT2_VERSION=4.9.3
           make ct2-models
 
       - name: Run benchmark
