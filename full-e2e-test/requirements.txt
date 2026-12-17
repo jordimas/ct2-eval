@@ -1,15 +1,23 @@
-ctranslate2==4.8.5
-transformers==4.57.6
-datasets==3.6.0
-torch==2.6.0
-sacrebleu
-jiwer
-sentencepiece
+# Eval harness dependencies, pinned to the set the full run was validated with
+# (transformers 5.x is needed for t5gemma2 and gemma4; datasets must be new enough
+# to read the cached SQuAD/WMT/CNN-DM feature schema).
+#
+# Not pinned here, install separately:
+#   ctranslate2  the wheel under test (a ROCm/CUDA/CPU build)
+#   torch        platform specific; validated with 2.15.0+cpu and 2.12.0+rocm7.2
+transformers==5.27.1
+tokenizers==0.23.3
+huggingface-hub==2.7.0
+datasets==5.2.0
+pyarrow==26.0.1
+sacrebleu==2.6.0
+jiwer==4.0.0
+sentencepiece==0.2.3
+rouge-score==0.1.2
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+librosa==1.0.1
+protobuf==7.37.0
+tiktoken==0.14.0
 sacremoses
-rouge-score
-numpy
-soundfile
-librosa
-scipy
-protobuf
-tiktoken

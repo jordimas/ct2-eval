@@ -48,6 +48,10 @@ def _ref_payload(score, hf_out):
 
 
 def child(args):
+    try:
+        import torch  # noqa: F401  must precede ctranslate2 on ROCm
+    except ImportError:
+        pass
     import random
     import numpy as np
     random.seed(SEED); np.random.seed(SEED)
@@ -120,6 +124,21 @@ def child(args):
         convert_s=convert_s, mismatch=mismatch)))
 
 
+def flush_results(rows, args):
+    """Merge rows into results/ct2_<version>_<PLATFORM>.json and re-render the HTML."""
+    import ctranslate2
+    plat = args.platform or detect_platform(args.device)
+    out = RESULTS / f"ct2_{ctranslate2.__version__}_{plat}.json"
+    rows = [dict(r, device=args.device) for r in rows]
+    # merge with earlier runs of the same CT2 version (e.g. cpu then cuda)
+    old = json.loads(out.read_text()) if out.exists() else []
+    k = lambda r: (r["model"], r["quant"], r["device"])
+    new = {k(r) for r in rows}
+    out.write_text(json.dumps([r for r in old if k(r) not in new] + rows, indent=2))
+    from report import render
+    return out, render(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
@@ -157,10 +176,21 @@ def main():
         quants = quants[:1]
     baselines = json.loads(BASELINES.read_text()) if BASELINES.exists() else {}
     rows, failed = [], 0
-    for name in names:
-        if MODELS[name].get("big") and not args.include_big and not args.only:
-            continue
-        for q in ([x for x in args.quant.split(",") if x] or MODELS[name].get("quants", {}).get(args.device) or quants)[:1 if args.quick else None]:
+    jobs = [(name, q) for name in names
+            if not (MODELS[name].get("big") and not args.include_big and not args.only)
+            for q in ([x for x in args.quant.split(",") if x] or MODELS[name].get("quants", {}).get(args.device) or quants)[:1 if args.quick else None]]
+    t_start, done = time.time(), 0
+
+    def progress():
+        nonlocal done
+        done += 1
+        el = time.time() - t_start
+        eta = el / done * (len(jobs) - done)
+        print(f"  [progress] completed {done}/{len(jobs)}, left {len(jobs) - done}, "
+              f"elapsed {el / 60:.1f} min, ETA {eta / 60:.1f} min", flush=True)
+
+    for name, q in jobs:
+        if True:
             cmd = [sys.executable, __file__, "--child", f"{name}:{q}",
                    "--device", args.device, "--threads", str(args.threads),
                    "--runs", str(args.runs), "--num-samples", str(args.num_samples)]
@@ -177,6 +207,8 @@ def main():
                                  infer="FAIL", status="ERROR", err=p.stderr[-500:], log=log.name))
                 print(f"{name}/{q}: ERROR (see {log})", flush=True)
                 failed += 1
+                flush_results(rows, args)
+                progress()
                 continue
             r = json.loads(line[7:])
             tol = TOLERANCE[q]
@@ -201,22 +233,12 @@ def main():
                   + (f", transcripts differing from HF={r['mismatch']:.1f}%" if r.get("mismatch") is not None else "") + ")", flush=True)
             failed += not ok
             rows.append(r)
+            flush_results(rows, args)
+            progress()
 
     if args.update_baselines:
         BASELINES.write_text(json.dumps(baselines, indent=2, sort_keys=True))
-    import ctranslate2
-    plat = args.platform or detect_platform(args.device)
-    out = RESULTS / f"ct2_{ctranslate2.__version__}_{plat}.json"
-    for r in rows:
-        r["device"] = args.device
-    # merge with earlier runs of the same CT2 version (e.g. cpu then cuda)
-    old = json.loads(out.read_text()) if out.exists() else []
-    k = lambda r: (r["model"], r["quant"], r["device"])
-    new = {k(r) for r in rows}
-    merged = [r for r in old if k(r) not in new] + rows
-    out.write_text(json.dumps(merged, indent=2))
-    from report import render
-    page = render(out)
+    out, page = flush_results(rows, args)
     print(f"\n{failed} failed; results: {out} and {page}")
     sys.exit(1 if failed else 0)
 
