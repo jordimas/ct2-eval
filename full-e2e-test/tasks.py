@@ -118,13 +118,23 @@ def summ_load(cfg, n):
     return dict(src=[r["article"] for r in ds], ref=[r["highlights"] for r in ds])
 
 
+def _summ_ids(cfg, tok, text):
+    """Encoder input ids. "chat" models (instruction tuned) need the chat template, otherwise
+    they emit an empty summary (the template is added after truncating the article)."""
+    prefix = cfg.get("prefix", "")
+    if not cfg.get("chat"):
+        return tok.encode(prefix + text, truncation=True, max_length=512)
+    article = tok.decode(tok.encode(text, add_special_tokens=False)[:440])
+    prompt = tok.apply_chat_template([{"role": "user", "content": prefix + article}],
+                                     tokenize=False, add_generation_prompt=True)
+    return tok.encode(prompt, add_special_tokens=False)
+
+
 def summ_run_ct2(model_dir, cfg, data, dev, threads):
     import ctranslate2
     tok = _tok(cfg)
     tr = ctranslate2.Translator(model_dir, device=dev, intra_threads=threads)
-    prefix = cfg.get("prefix", "")
-    toks = [tok.convert_ids_to_tokens(tok.encode(prefix + s, truncation=True, max_length=512))
-            for s in data["src"]]
+    toks = [tok.convert_ids_to_tokens(_summ_ids(cfg, tok, s)) for s in data["src"]]
 
     def go():
         res = tr.translate_batch(toks, beam_size=4, max_batch_size=8,
@@ -141,9 +151,8 @@ def summ_run_hf(cfg, data, dev):
     m = AutoModelForSeq2SeqLM.from_pretrained(cfg["hf"]).to(dev).eval()
     outs = []
     for i in range(0, len(data["src"]), 8):
-        b = [cfg.get("prefix", "") + s for s in data["src"][i:i + 8]]
-        x = tok(b, return_tensors="pt", padding=True,
-                truncation=True, max_length=512).to(dev)
+        ids = [_summ_ids(cfg, tok, s) for s in data["src"][i:i + 8]]
+        x = tok.pad({"input_ids": ids}, return_tensors="pt").to(dev)
         with torch.no_grad():
             y = m.generate(**x, num_beams=4, max_new_tokens=128)
         outs += tok.batch_decode(y, skip_special_tokens=True)

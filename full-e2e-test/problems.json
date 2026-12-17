@@ -358,5 +358,50 @@
     "title": "whisper HF reference did not force language/task",
     "detail": "CT2 forces <|en|><|transcribe|> while the HF pipeline auto-detected the language. HF now gets language=en, task=transcribe. The reference WER stayed 11.04, so this was not the cause of the whisper int8_float16 gap (WER 12.0, +8.7%); float16 passes (10.78).",
     "commit": ""
+  },
+  {
+    "area": "ct2-quality",
+    "title": "int8 output projection quantized with dynamic activations (gpt2)",
+    "detail": "Cause found: Model::set_compute_type re-quantized every *weight at load, including decoder/projection (tied to wte in gpt2). The final hidden state has outlier channels (max 301.7 vs median 0.335) and the per-token int8 scale crushes the rest: NLL 2.838 (HF) -> 3.679. Fix in the CTranslate2 working tree (src/models/model.cc keeps a non-shared float projection in float for int8 modes, python specs/model_spec.py stores it in float and does not alias it with the embeddings): NLL 2.826, SQuAD F1 gpt2 int8 2.40 -> 16.30 (CPU) and 2.76 -> 16.62 (int8_float16 GPU), HF 17.90. Still over the 5% tolerance. Models already converted (tied or int8-saved) need reconversion. Probes in investigations/gpt2-int8/.",
+    "device": "cpu_intel, ROCM (gfx1151)",
+    "compute_type": "int8, int8_float16",
+    "status": "open",
+    "commit": ""
+  },
+  {
+    "area": "ct2-quality",
+    "title": "qwen3, llama, gemma3 and *_long int8 losses are not the output projection",
+    "detail": "investigations/int8-sim: quantizing only lm_head changes NLL by -0.006 (qwen2) and +0.002 (qwen3); loss is spread over qkv and mlp gate/up. Tied embeddings are not the cause for qwen. With the projection fix: qwen3 int8 CPU 77.56 vs 86.50 (FAIL), qwen2 79.25 vs 81.63 (PASS), gemma3 CPU 74.17 vs 76.67 (PASS), gemma3_long CPU token_agree 45.9 (FAIL). token_agree is coarse (one different token makes the rest diverge).",
+    "device": "cpu_intel",
+    "compute_type": "int8",
+    "status": "open",
+    "commit": ""
+  },
+  {
+    "area": "ct2-rocm",
+    "title": "int8_float16 GPU compute path loses quality (llama, gemma3, whisper, pegasus, *_long)",
+    "detail": "Inference, not conversion (investigations/int8-gpu, n=30): float32 CPU/GPU equal HF; int8-saved weights dequantized on CPU are as good as float32; the same weights under GPU int8_float16 lose: llama 68.50 vs 73.68, gemma3 82.24 vs 90.58, pegasus 10.03 vs 12.35, whisper WER 10.75 vs 9.11. Not float16 overflow (plain float16 gives 0.0 on gemma3/pegasus, int8_float16 does not). Rerun with the projection fix (n=100): llama 66.71 vs 72.80, gemma3 70.58 vs 76.67, whisper WER 11.65 vs 11.04, pegasus 7.66 vs 14.91, gemma2_long 46.6, gemma3_long 40.1 token_agree: unchanged, so the cause is elsewhere in the GPU int8 path (layer not yet isolated; next probe: leave single layer families in float16).",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "int8_float16",
+    "status": "open",
+    "commit": ""
+  },
+  {
+    "area": "test",
+    "title": "t5gemma_it scored 0.0 vs 0.0",
+    "detail": "The instruction-tuned T5Gemma needs the chat template; without it HF and CT2 both generated an empty summary. models.json now has chat=true and tasks.py applies the template after truncating the article. Now rougeL 19.83 (HF), float32 19.51 PASS, int8 18.65 FAIL (5.9%). Delete stale run/hfref-t5gemma_it-*.json before the next run.",
+    "device": "cpu_intel",
+    "compute_type": "float32, int8",
+    "status": "open",
+    "commit": ""
+  },
+  {
+    "area": "test",
+    "title": "diagnose.py loses the GPU after the HF reference in the same process",
+    "detail": "With the ROCm wheel, CT2 GPU rows fail with 'no ROCm-capable device is detected' when they run after the HF CPU reference in the same process (pegasus). A fresh process works (investigations/int8-gpu ONLY_CUDA=1).",
+    "device": "ROCM (gfx1151)",
+    "compute_type": "all",
+    "status": "open",
+    "commit": ""
   }
 ]
