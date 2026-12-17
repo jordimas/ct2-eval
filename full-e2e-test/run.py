@@ -130,8 +130,8 @@ def flush_results(rows, args):
     plat = args.platform or detect_platform(args.device)
     out = RESULTS / f"ct2_{ctranslate2.__version__}_{plat}.json"
     rows = [dict(r, device=args.device) for r in rows]
-    # merge with earlier runs of the same CT2 version (e.g. cpu then cuda)
-    old = json.loads(out.read_text()) if out.exists() else []
+    # fresh by default: the report holds only this run's cases; --merge keeps rows of earlier runs
+    old = json.loads(out.read_text()) if args.merge and out.exists() else []
     k = lambda r: (r["model"], r["quant"], r["device"])
     new = {k(r) for r in rows}
     out.write_text(json.dumps([r for r in old if k(r) not in new] + rows, indent=2))
@@ -150,6 +150,8 @@ def main():
     ap.add_argument("--n", type=int, default=0)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--merge", action="store_true",
+                    help="keep rows from earlier runs in the report (default: only this run's cases)")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--update-baselines", action="store_true")
     ap.add_argument("--platform", choices=["ROCM", "CUDA", "cpu_intel", "cpu_arm", "MPS"],
