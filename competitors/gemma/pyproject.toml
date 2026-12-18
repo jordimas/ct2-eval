@@ -2,7 +2,7 @@
 name = "gemma-bench"
 version = "0"
 requires-python = ">=3.10"
-dependencies = ["psutil", "transformers", "torch", "numpy", "sentencepiece", "protobuf", "datasets", "sacrebleu"]
+dependencies = ["psutil", "transformers", "torch", "numpy", "sentencepiece", "protobuf", "sacrebleu"]
 
 # Windows ARM64: PyPI has no torch wheel for it, the PyTorch CPU index does (same approach as the CTranslate2 CI)
 [[tool.uv.index]]

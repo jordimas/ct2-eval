@@ -6,7 +6,6 @@ HERE = Path(__file__).parent
 # Same model, dataset and prompt as the CTranslate2 release gate (gemma_generation)
 MODEL = {"gemma-3-270m": ("unsloth/gemma-3-270m", "edcf1fe394ee1168e7c5538afd104cfb1f7947e6"),  # ungated mirror of google/gemma-3-270m
          "gemma-3-1b-it": ("jordimas/gemma-3-1b-it", "dcc83ea841ab6100d6b47a070329e1ba4cf78752")}
-SQUAD_REVISION = "7b6d24c440a36b6815f21b70d25016731768db1f"
 PROMPT = "Context: {context} Question: {question} Answer:"
 MAX_CTX = 400  # context tokens kept, so "Question: ... Answer:" is never cut
 # Second task, as in the T5Gemma benchmark: WMT24++ (google/wmt24pp) English -> Spanish (Mexico), pinned revision. Long generations, scored with BLEU.
@@ -15,14 +14,24 @@ TRANSLATE_PROMPT = "Translate English to Spanish: {src}\nSpanish:"
 STOP = [1, 106, 107, 108]  # <eos>, <end_of_turn>, "\n", "\n\n": one translation per segment
 
 
+SQUAD = "https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json"  # SQuAD v1.1 dev set, same order as the HF validation split
+
+
 def squad(n, tok):
-    """First `n` shuffled (seed 42) SQuAD validation prompts as (prompt, [gold answers])."""
-    from datasets import load_dataset
-    s = load_dataset("rajpurkar/squad", split="validation", revision=SQUAD_REVISION).shuffle(seed=42)[:n]
+    """First `n` shuffled (seed 42, as datasets' shuffle) SQuAD validation prompts as (prompt, [gold answers]). Cached in data/.
+    Plain JSON instead of `datasets`: pyarrow has no Windows ARM64 wheel."""
+    import numpy as np
+    f = HERE / "data" / "squad-dev-v1.1.json"
+    if not f.exists():
+        f.parent.mkdir(exist_ok=True)
+        urllib.request.urlretrieve(SQUAD, f)
+    rows = [(p["context"], q["question"], [a["text"] for a in q["answers"]])
+            for art in json.loads(f.read_text(encoding="utf-8"))["data"] for p in art["paragraphs"] for q in p["qas"]]
     out = []
-    for c, q, a in zip(s["context"], s["question"], s["answers"]):
+    for i in np.random.default_rng(42).permutation(len(rows))[:n]:
+        c, q, a = rows[i]
         c = tok.decode(tok.encode(c, add_special_tokens=False)[:MAX_CTX])
-        out.append((PROMPT.format(context=c, question=q), a["text"]))
+        out.append((PROMPT.format(context=c, question=q), a))
     return out
 
 
@@ -209,6 +218,12 @@ def available(b, device):
     return any(list(HERE.glob(f"llama.cpp/build/**/libggml-{g}*")) for g in ("cuda", "hip", "vulkan"))  # cpp: built with a GPU backend
 
 
+def int8_ok():
+    """torch dynamic int8 quantization needs a quantized engine; Windows ARM64 builds have none."""
+    import torch
+    return any(e in torch.backends.quantized.supported_engines for e in ("qnnpack", "fbgemm", "onednn"))
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
 ap.add_argument("--models", default="gemma-3-270m,gemma-3-1b-it")
@@ -232,7 +247,7 @@ for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
         if not available(base(b), device):
             continue
         for compute in COMPUTE[device][base(b)]:
-            if a.compute in ("all", compute):
+            if a.compute in ("all", compute) and (compute != "int8" or base(b) != "hf" or int8_ok()):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
 prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results

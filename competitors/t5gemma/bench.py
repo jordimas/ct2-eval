@@ -142,6 +142,12 @@ def available(b, device):
     return ctranslate2.get_cuda_device_count() > 0
 
 
+def int8_ok():
+    """torch dynamic int8 quantization needs a quantized engine; Windows ARM64 builds have none."""
+    import torch
+    return any(e in torch.backends.quantized.supported_engines for e in ("qnnpack", "fbgemm", "onednn"))
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="hf,ct2")
 ap.add_argument("--models", default="t5gemma-b-b-prefixlm-it,t5gemma-2b-2b-prefixlm-it")
@@ -168,7 +174,7 @@ for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
         if not available(base(b), device):
             continue
         for compute in COMPUTE[device][base(b)]:
-            if a.compute in ("all", compute):
+            if a.compute in ("all", compute) and (compute != "int8" or base(b) != "hf" or int8_ok()):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
 prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results
