@@ -154,7 +154,7 @@ ap.add_argument("--models", default="t5gemma-b-b-prefixlm-it,t5gemma-2b-2b-prefi
 ap.add_argument("--beams", default="1", help="beam sizes, e.g. 1,4")
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
 ap.add_argument("--langs", default="es_MX")
-ap.add_argument("--segments", type=int, default=100, help="max segments per language")
+ap.add_argument("--segments", type=int, default=20, help="max segments per language")
 ap.add_argument("--max-len", type=int, default=256, help="max generated tokens per segment")
 ap.add_argument("--batch", type=int, default=1)
 ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")

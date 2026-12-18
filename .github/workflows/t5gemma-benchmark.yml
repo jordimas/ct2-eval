@@ -16,7 +16,7 @@ on:
         type: string
       segments:
         description: Max segments translated
-        default: "100"
+        default: "20"
         type: string
       beams:
         description: Beam sizes, e.g. "1" or "1,4"

@@ -219,6 +219,12 @@ def available(b, device):
     return any(list(HERE.glob(f"whisper.cpp/build/**/libggml-{g}*")) for g in ("cuda", "hip", "vulkan"))  # cpp: built with a GPU backend
 
 
+def int8_ok():
+    """torch dynamic int8 quantization needs a quantized engine; Windows ARM64 builds have none."""
+    import torch
+    return any(e in torch.backends.quantized.supported_engines for e in ("qnnpack", "fbgemm", "onednn"))
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
 ap.add_argument("--models", default="medium,large-v3")
@@ -246,6 +252,9 @@ for d in ["cpu", "cuda", "mps"] if a.device == "all" else [a.device]:
             for c in COMPUTE[d][base(b)]:
                 for m in a.models.split(","):
                     if a.compute not in ("all", c):
+                        continue
+                    if base(b) == "hf" and c == "int8" and not int8_ok():
+                        print(f"skipping hf {m} int8: no torch quantized engine")  # Windows ARM64
                         continue
                     if base(b) == "sherpa" and not (HERE / f"models/sherpa-{m}/{m}-encoder{'.int8' if c == 'int8' else ''}.onnx").exists():
                         print(f"skipping sherpa {m} {c}: model file not found")  # e.g. large-v3 ships int8 only
