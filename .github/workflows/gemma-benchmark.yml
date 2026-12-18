@@ -5,6 +5,10 @@ name: gemma-benchmark
 on:
   workflow_dispatch:
     inputs:
+      oses:
+        description: Runners as a JSON list (rerun a subset)
+        default: '["ubuntu-22.04", "ubuntu-22.04-arm", "windows-2022", "windows-2025", "macos-15"]'
+        type: string
       prompts:
         description: SQuAD prompts
         default: "20"
@@ -25,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, macos-15]
+        os: ${{ fromJSON(inputs.oses) }}
     permissions:
       contents: read
     env:
@@ -36,6 +40,10 @@ jobs:
         working-directory: competitors/gemma
     steps:
       - uses: actions/checkout@v5
+
+      - name: Pin Python 3.14 (macOS picks 3.15, which CTranslate2 4.8.3 has no wheel for)
+        if: runner.os == 'macOS'
+        run: echo "UV_PYTHON=3.14" >> "$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
