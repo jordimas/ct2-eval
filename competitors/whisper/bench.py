@@ -6,25 +6,37 @@ import numpy as np
 
 HERE = Path(__file__).parent
 FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/parquet-data/%s/test-00000-of-00001.parquet"  # official parquet shard (the old pin on the auto-converted refs/convert/parquet revision was garbage-collected)
+FLEURS_DIR = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/%s/%s"
 LANG = {"en_us": "en", "es_419": "es"}
 
 
 def fleurs(cfg, seconds):
-    """First FLEURS test utterances totalling <= `seconds` of audio, as (wav, reference) pairs. Cached in data/."""
+    """First FLEURS test utterances totalling <= `seconds` of audio, as (wav, reference) pairs. Cached in data/.
+    Same utterances and order as the official parquet shard (sorted by file name), but read from the TSV + tar.gz of the same revision:
+    no `datasets`/pyarrow, which has no Windows ARM64 wheel."""
+    import shutil, tarfile, urllib.request
     import soundfile as sf
-    from datasets import Audio, load_dataset
     d = HERE / "data" / cfg
     if not (d / "ref.tsv").exists():
         d.mkdir(parents=True, exist_ok=True)
-        ds = load_dataset("parquet", data_files={"test": FLEURS % cfg}, split="test", streaming=True).cast_column("audio", Audio(decode=False))
+        tmp = d / "_tar"
+        with urllib.request.urlopen(FLEURS_DIR % (cfg, "test.tsv")) as r:
+            rows = sorted((l.split("\t") for l in r.read().decode("utf-8").splitlines()), key=lambda x: x[1])  # id, file name, raw text, text, ...
+        with urllib.request.urlopen(FLEURS_DIR % (cfg, "audio/test.tar.gz")) as r, tarfile.open(fileobj=r, mode="r|gz") as t:
+            for m in t:
+                if m.isfile():
+                    m.name = Path(m.name).name
+                    t.extract(m, tmp)
         total, refs = 0, []
-        for r in ds:
-            if total + r["num_samples"] / 16000 > seconds:
+        for r in rows:
+            n = sf.info(tmp / r[1]).frames / 16000
+            if total + n > seconds:
                 break
-            total += r["num_samples"] / 16000
-            x, sr = sf.read(io.BytesIO(r["audio"]["bytes"]))
-            sf.write(d / f"{r['id']}.wav", x, sr, subtype="PCM_16")
-            refs.append(f"{r['id']}\t{r['transcription']}")
+            total += n
+            x, sr = sf.read(tmp / r[1])
+            sf.write(d / f"{r[0]}.wav", x, sr, subtype="PCM_16")
+            refs.append(f"{r[0]}\t{r[3]}")
+        shutil.rmtree(tmp)
         (d / "ref.tsv").write_text("\n".join(refs) + "\n")
     return [(d / f"{i}.wav", t) for i, t in (l.split("\t") for l in (d / "ref.tsv").read_text().splitlines())]
 

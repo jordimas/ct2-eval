@@ -2,7 +2,7 @@
 name = "whisper-bench"
 version = "0"
 requires-python = ">=3.10"
-dependencies = ["psutil", "transformers", "torch", "numpy", "datasets", "soundfile", "jiwer"]
+dependencies = ["psutil", "transformers", "torch", "numpy", "soundfile", "jiwer"]
 
 # Windows ARM64: PyPI has no torch wheel for it, the PyTorch CPU index does (same approach as the CTranslate2 CI)
 [[tool.uv.index]]
