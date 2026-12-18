@@ -1,6 +1,6 @@
 name: gemma-benchmark
 
-# Compares llama.cpp, HF transformers and CTranslate2 4.9.4 and 4.9.4 with CT2_CPU_ALLOCATOR_CACHE_MB=512 ("cached") on Gemma 3 270M generation (tokens/s, SQuAD F1).
+# Compares llama.cpp, HF transformers and CTranslate2 4.9.4 and 4.9.4 with CT2_CPU_ALLOCATOR_CACHE_MB=512 ("cached") on Gemma 3 270M generation (tokens/s, SQuAD F1), plus a long translation task (English to Spanish, WMT24++, BLEU).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -13,6 +13,10 @@ on:
         description: SQuAD prompts
         default: "20"
         type: string
+      segments:
+        description: WMT24++ segments for the long translation task
+        default: "30"
+        type: string
       runs:
         description: Timed runs per configuration (average and std reported)
         default: "3"
@@ -21,7 +25,7 @@ on:
 jobs:
   gemma-benchmark:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -95,11 +99,33 @@ jobs:
           uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@cached" \
             --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee -a bench.log
 
+      # Long generations (up to 256 tokens), results in results/translate/. 1b-it only: the 270M base model cannot translate.
+      - name: Run translation benchmark
+        continue-on-error: true
+        env:
+          SEGMENTS: ${{ inputs.segments }}
+          RUNS: ${{ inputs.runs }}
+          DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}
+        run: |
+          uv run bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
+
+      - name: Run translation benchmark (CTranslate2 4.9.4, CT2_CPU_ALLOCATOR_CACHE_MB=512)
+        continue-on-error: true
+        env:
+          CT2_CPU_ALLOCATOR_CACHE_MB: "512"
+          SEGMENTS: ${{ inputs.segments }}
+          RUNS: ${{ inputs.runs }}
+          DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}
+        run: |
+          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --backends "ct2@cached" \
+            --prompts "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
+
       - name: Summary
         if: always()
         run: |
           echo "### Runner: ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
           uv run python -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -f results/translate/results.json ]; then uv run python -I summary.py results/translate/results.json | tee -a "$GITHUB_STEP_SUMMARY"; fi
 
       - uses: actions/upload-artifact@v6
         if: always()
@@ -108,4 +134,6 @@ jobs:
           path: |
             competitors/gemma/results/results.html
             competitors/gemma/results/results.json
+            competitors/gemma/results/translate/results.html
+            competitors/gemma/results/translate/results.json
             competitors/gemma/bench.log

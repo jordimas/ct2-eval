@@ -27,6 +27,8 @@ uv run bench.py --device cpu --compute int8
 | cpu | fp16 weights, int8 (q8_0) | fp32, int8 (torch dynamic quantization) | fp32, int8 |
 | cuda | fp16, int8 (q8_0) | fp16 | fp16, int8 |
 
-Options: `--backends cpp,hf,ct2` (`ct2@4.9.3` also checks the installed version), `--prompts`, `--max-new`, `--threads`, `--runs`.
+Second task, `--task translate`: long generations (up to 256 tokens) translating English to Spanish (Mexico) with the first `--prompts` (default 50) WMT24++ segments, as in the [t5gemma](../t5gemma) benchmark, scored with BLEU (sacrebleu, 13a) and stopped at `<eos>`, `<end_of_turn>` or a newline. Results go to `results/translate/`. Use an instruction-tuned model (`--models gemma-3-1b-it`); the 270M base model cannot translate.
+
+Options: `--task squad|translate`, `--backends cpp,hf,ct2` (`ct2@4.9.3` also checks the installed version), `--prompts`, `--max-new`, `--threads`, `--runs`.
 
 Throughput counts generated tokens only, and llama.cpp time is `prompt eval + eval` as reported by `llama-completion` (model load excluded). Results go to `results/` (`results.json`, `results.html`, one generation file per engine). `uv run python -I summary.py results/results.json` prints a markdown summary.

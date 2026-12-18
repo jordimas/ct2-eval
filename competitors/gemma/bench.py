@@ -1,4 +1,4 @@
-import argparse, collections, datetime, gc, html, json, os, platform, re, statistics, string, subprocess, time
+import argparse, collections, datetime, gc, html, json, os, platform, re, statistics, string, subprocess, time, urllib.request
 from importlib.metadata import version
 from pathlib import Path
 
@@ -9,6 +9,10 @@ MODEL = {"gemma-3-270m": ("unsloth/gemma-3-270m", "edcf1fe394ee1168e7c5538afd104
 SQUAD_REVISION = "7b6d24c440a36b6815f21b70d25016731768db1f"
 PROMPT = "Context: {context} Question: {question} Answer:"
 MAX_CTX = 400  # context tokens kept, so "Question: ... Answer:" is never cut
+# Second task, as in the T5Gemma benchmark: WMT24++ (google/wmt24pp) English -> Spanish (Mexico), pinned revision. Long generations, scored with BLEU.
+WMT = "https://huggingface.co/datasets/google/wmt24pp/resolve/fd7405c06494bc66a57b25f55d217a72f96e60dc/en-es_MX.jsonl"
+TRANSLATE_PROMPT = "Translate English to Spanish: {src}\nSpanish:"
+STOP = [1, 106, 107, 108]  # <eos>, <end_of_turn>, "\n", "\n\n": one translation per segment
 
 
 def squad(n, tok):
@@ -20,6 +24,21 @@ def squad(n, tok):
         c = tok.decode(tok.encode(c, add_special_tokens=False)[:MAX_CTX])
         out.append((PROMPT.format(context=c, question=q), a["text"]))
     return out
+
+
+def wmt(n):
+    """First `n` non-canary, non-bad-source segments as (prompt, [reference]). Cached in data/."""
+    f = HERE / "data" / "en-es_MX.jsonl"
+    if not f.exists():
+        f.parent.mkdir(exist_ok=True)
+        urllib.request.urlretrieve(WMT, f)
+    rows = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines()]
+    return [(TRANSLATE_PROMPT.format(src=r["source"]), [r["target"]]) for r in rows if r["domain"] != "canary" and not r["is_bad_source"]][:n]
+
+
+def bleu(preds, golds):
+    import sacrebleu
+    return sacrebleu.corpus_bleu([p.strip().split("\n")[0] for p in preds], [[g[0] for g in golds]], tokenize="13a").score
 
 
 def norm(s):
@@ -119,7 +138,7 @@ def hf(name, device, threads, compute):
         for p in prompts:
             x = tok(p, return_tensors="pt").to(device)
             with torch.no_grad():
-                ids = m.generate(**x, do_sample=False, num_beams=1, max_new_tokens=max_new, max_length=None)[0, x.input_ids.shape[1]:]
+                ids = m.generate(**x, do_sample=False, num_beams=1, max_new_tokens=max_new, max_length=None, eos_token_id=STOP if a.task == "translate" else None)[0, x.input_ids.shape[1]:]
             ntok += len(ids)
             out.append(tok.decode(ids, skip_special_tokens=True))
         return out, ntok
@@ -135,7 +154,8 @@ def ct2(name, device, threads, compute):
 
     def gen(prompts, max_new):
         src = [tok.convert_ids_to_tokens(tok.encode(p)) for p in prompts]
-        res = g.generate_batch(src, max_length=max_new, sampling_topk=1, beam_size=1, include_prompt_in_result=False, max_batch_size=1)
+        res = g.generate_batch(src, max_length=max_new, sampling_topk=1, beam_size=1, include_prompt_in_result=False, max_batch_size=1,
+                               end_token=tok.convert_ids_to_tokens(STOP) if a.task == "translate" else None)
         return [tok.decode(r.sequences_ids[0], skip_special_tokens=True) for r in res], sum(len(r.sequences_ids[0]) for r in res)
     return lambda *a: (lambda r, t: (*r, t))(*timed(lambda: gen(*a)))
 
@@ -147,7 +167,7 @@ def cpp(name, device, threads, compute):
         out, ntok, secs = [], 0, 0.0
         for p in prompts:
             cmd = [llama_completion(), "-m", model, "-p", p, "-n", max_new, "--temp", "0", "-t", threads, "-c", 2048,
-                   "-no-cnv", "--no-display-prompt", "--no-warmup", "--perf"] + (["-ngl", "0"] if device == "cpu" else [])
+                   "-no-cnv", "--no-display-prompt", "--no-warmup", "--perf"] + (["-ngl", "0"] if device == "cpu" else []) + (["-r", "\n"] if a.task == "translate" else [])
             r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True, stdin=subprocess.DEVNULL,
                                env={**os.environ, "LC_ALL": "C"})  # C locale: "." decimal separator in the timings
             ms = {k: float(v) for k, v in re.findall(r"\b(prompt eval|eval) time =\s*([\d.]+) ms", r.stderr)}
@@ -193,15 +213,19 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--backends", default="cpp,hf,ct2")
 ap.add_argument("--models", default="gemma-3-270m,gemma-3-1b-it")
 ap.add_argument("--compute", default="all", help="all = every compute type each engine supports, or e.g. int8")
-ap.add_argument("--prompts", type=int, default=20, help="SQuAD prompts")
-ap.add_argument("--max-new", type=int, default=64, help="max generated tokens per prompt")
+ap.add_argument("--task", default="squad", choices=["squad", "translate"], help="squad: short answers (F1); translate: long generations, WMT24++ en->es_MX (BLEU)")
+ap.add_argument("--prompts", type=int, help="SQuAD prompts / WMT segments (default 20 / 50)")
+ap.add_argument("--max-new", type=int, help="max generated tokens per prompt (default 64 / 256)")
 ap.add_argument("--device", default="all", choices=["all", "cpu", "cuda", "mps"], help="all = every device available")
 ap.add_argument("--threads", type=int, default=min(2, os.cpu_count() or 2))
 ap.add_argument("--runs", type=int, default=3)
 a = ap.parse_args()
+a.prompts = a.prompts or {"squad": 20, "translate": 50}[a.task]
+a.max_new = a.max_new or {"squad": 64, "translate": 256}[a.task]
+METRIC = {"squad": "F1", "translate": "BLEU"}[a.task]
 
-out_dir = HERE / "results"
-out_dir.mkdir(exist_ok=True)
+out_dir = HERE / "results" / ("translate" if a.task == "translate" else "")  # the SQuAD results stay in results/
+out_dir.mkdir(parents=True, exist_ok=True)
 plan = []
 for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
     for b in a.backends.split(","):
@@ -234,8 +258,8 @@ def report():
             vers["ctranslate2" + (f"@{tag}" if tag and not tag[0].isdigit() else "")] = version("ctranslate2")
     (out_dir / "results.json").write_text(json.dumps({
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
-        "settings": {"threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
-        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", "f1", "rss_mb", "rss_std_mb", "avg_tokens", "threads"], "rows": rows}, indent=1))
+        "settings": {"task": a.task, "threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
+        "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", METRIC.lower(), "rss_mb", "rss_std_mb", "avg_tokens", "threads"], "rows": rows}, indent=1))
     NAMES = {"cpp": "llama.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
@@ -251,10 +275,10 @@ def report():
                 for k, r in enumerate(grp):
                     head = f"<th rowspan={len(grp)}>{m}</th>" if k == 0 else ""
                     body += f"<tr>{head}<th>{name(r[2])}</th><td>{r[1]}</td><td>{'' if r[11] is None else r[11]}</td>{td(r, 6, 1)}<td>{avg_tokens(r[10])}</td>{td(r, 4, 2)}<td>{r[5]:.2f}</td>{td(r, 7, 1)}<td>{r[8]:.0f}</td><td>{r[9]:.0f}</td></tr>"
-            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>threads</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>SQuAD F1</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
-    (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark</title>
+            sections += f"<h2>{device} / {group}</h2><table><tr><th>model</th><th>engine</th><th>compute</th><th>threads</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>{METRIC}</th><th>RSS MB</th><th>RSS std MB</th></tr>{body}</table>"
+    (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark ({a.task})</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>
-    <h1>Gemma benchmark</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
+    <h1>Gemma benchmark: {a.task}</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
     threads={a.threads} runs={a.runs} prompts={a.prompts} max new tokens={a.max_new}</p>{sections}""")
 
 
@@ -262,7 +286,7 @@ import transformers
 data = {}
 for model in a.models.split(","):
     hf_id, rev = MODEL[model]
-    data[model] = squad(a.prompts, transformers.AutoTokenizer.from_pretrained(hf_id, revision=rev))
+    data[model] = squad(a.prompts, transformers.AutoTokenizer.from_pretrained(hf_id, revision=rev)) if a.task == "squad" else wmt(a.prompts)
 total = len(rows) + len(plan)
 for device, compute, model, b in plan:
     print(f"loading {b} {model} {compute} on {device}...", flush=True)
@@ -273,11 +297,11 @@ for device, compute, model, b in plan:
     times = [t for _, _, t in runs]
     avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
     texts, ntok, _ = runs[0]
-    score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model]))
+    score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model])) if a.task == "squad" else bleu(texts, [g for _, g in data[model]])
     (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n", encoding="utf-8")
     rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
     rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std, ntok / len(prompts), a.threads))  # avg_tokens: generated tokens per prompt, since tokens/s depends on it
-    print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s F1 {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
+    print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s {METRIC} {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
     del run
     gc.collect()
     report()
