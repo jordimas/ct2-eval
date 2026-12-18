@@ -15,3 +15,5 @@ Our goal is to provide models that are already converted to the CTranslate2 form
 
 
 For Whisper models converted to CTranslate2, see [Systran](https://huggingface.co/Systran).
+
+For other converted models, see [jncraton](https://huggingface.co/jncraton/models).
