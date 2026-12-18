@@ -3,3 +3,15 @@ name = "gemma-bench"
 version = "0"
 requires-python = ">=3.10"
 dependencies = ["psutil", "transformers", "torch", "numpy", "sentencepiece", "protobuf", "datasets", "sacrebleu"]
+
+# Windows ARM64: PyPI has no torch wheel for it, the PyTorch CPU index does (same approach as the CTranslate2 CI)
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'win32' and platform_machine == 'ARM64'" }]
+
+[tool.uv]
+required-environments = ["sys_platform == 'win32' and platform_machine == 'ARM64'"]
