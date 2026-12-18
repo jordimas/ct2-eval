@@ -218,10 +218,15 @@ def available(b, device):
     return any(list(HERE.glob(f"llama.cpp/build/**/libggml-{g}*")) for g in ("cuda", "hip", "vulkan"))  # cpp: built with a GPU backend
 
 
-def int8_ok():
-    """torch dynamic int8 quantization needs a quantized engine; Windows ARM64 builds have none."""
-    import torch
-    return any(e in torch.backends.quantized.supported_engines for e in ("qnnpack", "fbgemm", "onednn"))
+def int8_ok(b, device):
+    """int8 needs a torch quantized engine (hf) or CTranslate2 int8 kernels (ct2); Windows ARM64 has neither."""
+    if base(b) == "hf":
+        import torch
+        return any(e in torch.backends.quantized.supported_engines for e in ("qnnpack", "fbgemm", "onednn"))
+    if base(b) == "ct2" and device == "cpu":
+        import ctranslate2
+        return "int8" in ctranslate2.get_supported_compute_types("cpu")
+    return True
 
 
 ap = argparse.ArgumentParser()
@@ -247,7 +252,7 @@ for device in ("cpu", "cuda", "mps") if a.device == "all" else (a.device,):
         if not available(base(b), device):
             continue
         for compute in COMPUTE[device][base(b)]:
-            if a.compute in ("all", compute) and (compute != "int8" or base(b) != "hf" or int8_ok()):
+            if a.compute in ("all", compute) and (compute != "int8" or int8_ok(b, device)):
                 plan += [(device, compute, model, b) for model in a.models.split(",")]
 hw = hardware()
 prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results
