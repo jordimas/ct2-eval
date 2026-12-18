@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.8.3 and 4.8.4 (PyPI) against whisper.cpp and sherpa-onnx (WER, time, RTF).
+# Compares CTranslate2 4.9.3 and 4.9.4 (PyPI) against whisper.cpp and sherpa-onnx (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ on:
         type: string
 
 env:
-  CT2_VERSIONS: "4.8.3"
+  CT2_VERSIONS: "4.9.3"
 
 jobs:
   whisper-benchmark:
@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Pin Python 3.14 (macOS picks 3.15, which CTranslate2 4.8.3 has no wheel for)
+      - name: Pin Python 3.14 (macOS picks 3.15, which CTranslate2 4.9.3 has no wheel for)
         if: runner.os == 'macOS'
         run: echo "UV_PYTHON=3.14" >> "$GITHUB_ENV"
 
@@ -100,7 +100,7 @@ jobs:
       # Models are converted once; any of the tested versions can read them.
       - name: Install CTranslate2 and convert models
         run: |
-          make install-ct2 CT2_VERSION=4.8.3
+          make install-ct2 CT2_VERSION=4.9.3
           make ct2-models MODELS="${MODELS//,/ }"
 
       # One ephemeral environment per version (setuptools: ctranslate2 4.3.x imports pkg_resources). whisper.cpp runs in the first pass and is
@@ -113,12 +113,12 @@ jobs:
           done
 
       # Second CTranslate2 release, compared next to the first one above.
-      - name: Run benchmark (CTranslate2 4.8.4)
+      - name: Run benchmark (CTranslate2 4.9.4)
         continue-on-error: true
         env:
           CT2_CPU_ALLOCATOR_CACHE_MB: "1024"
         run: |
-          uv run --with "ctranslate2==4.8.4" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@4.8.4" \
+          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@4.9.4" \
             --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Summary
