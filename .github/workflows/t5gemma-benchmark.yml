@@ -8,7 +8,7 @@ on:
     inputs:
       oses:
         description: Runners as a JSON list (rerun a subset)
-        default: '["ubuntu-22.04", "ubuntu-22.04-arm", "windows-2022", "windows-2025", "macos-15"]'
+        default: '["ubuntu-22.04", "ubuntu-22.04-arm", "windows-2022", "windows-2025", "windows-11-arm", "macos-15"]'
         type: string
       models:
         description: T5Gemma models, comma separated
