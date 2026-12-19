@@ -1,6 +1,6 @@
 name: gemma-benchmark
 
-# Compares llama.cpp, HF transformers and CTranslate2 4.9.4 and 4.9.4 with CT2_CPU_ALLOCATOR_CACHE_MB=512 ("cached") on Gemma 3 270M generation (tokens/s, SQuAD F1), plus a long translation task (English to Spanish, WMT24++, BLEU).
+# Compares llama.cpp, HF transformers and CTranslate2 4.9.4 on Gemma 3 270M generation (tokens/s, SQuAD F1), plus a long translation task (English to Spanish, WMT24++, BLEU).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -124,18 +124,6 @@ jobs:
           uv run --with "$WHEEL" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@new Openblas" \
             --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee -a bench.log
 
-      # Same release with the CPU allocator cache enabled, compared next to the plain one above.
-      - name: Run benchmark (CTranslate2 4.9.4, CT2_CPU_ALLOCATOR_CACHE_MB=512)
-        continue-on-error: true
-        env:
-          CT2_CPU_ALLOCATOR_CACHE_MB: "512"
-          PROMPTS: ${{ inputs.prompts }}
-          RUNS: ${{ inputs.runs }}
-          DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}
-        run: |
-          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@cached" \
-            --prompts "$PROMPTS" --runs "$RUNS" 2>&1 | tee -a bench.log
-
       # Long generations (up to 256 tokens), results in results/translate/. 1b-it only: the 270M base model cannot translate.
       - name: Run translation benchmark
         continue-on-error: true
@@ -145,17 +133,6 @@ jobs:
           DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}
         run: |
           uv run bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
-
-      - name: Run translation benchmark (CTranslate2 4.9.4, CT2_CPU_ALLOCATOR_CACHE_MB=512)
-        continue-on-error: true
-        env:
-          CT2_CPU_ALLOCATOR_CACHE_MB: "512"
-          SEGMENTS: ${{ inputs.segments }}
-          RUNS: ${{ inputs.runs }}
-          DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}
-        run: |
-          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --backends "ct2@cached" \
-            --prompts "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Run translation benchmark (CI CTranslate2 build)
         if: steps.newwheel.outputs.wheel != ''
