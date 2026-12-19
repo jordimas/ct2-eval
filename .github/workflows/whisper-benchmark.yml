@@ -71,6 +71,7 @@ jobs:
 
       - name: Cache whisper.cpp build
         id: cache
+        if: matrix.os != 'windows-11-arm'  # MSVC ARM64 builds lack ggml's ARM kernels (RTF 27 on medium): whisper.cpp is not run there
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: competitors/whisper/whisper.cpp
@@ -81,19 +82,21 @@ jobs:
         run: choco install make -y --no-progress
 
       - name: Build whisper.cpp
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: matrix.os != 'windows-11-arm' && steps.cache.outputs.cache-hit != 'true'
         run: |
           # ARM Linux: gcc 11 miscompiles ggml's q8_0 i8mm kernels; the Makefile uses gcc-12 when present
           if [ "$(uname -s)-$(uname -m)" = Linux-aarch64 ]; then sudo apt-get update -qq && sudo apt-get install -y -qq gcc-12 g++-12; fi
           make build-whisper-cpp BACKEND=cpu
 
       - name: Show whisper.cpp build optimisation
+        if: matrix.os != 'windows-11-arm'
         run: |
           grep -E 'GGML_NATIVE|CMAKE_BUILD_TYPE|GGML_CPU_ARM_ARCH' whisper.cpp/build/CMakeCache.txt || true
           grep -m1 -E '^flags|^Features' /proc/cpuinfo | cut -c1-400 || true
           find whisper.cpp/build/bin -name 'whisper-cli*' | head -1
 
       - name: Fetch whisper.cpp models
+        if: matrix.os != 'windows-11-arm'
         run: make whisper-cpp-models MODELS="${MODELS//,/ }"
 
       - name: Fetch sherpa-onnx models
@@ -108,9 +111,11 @@ jobs:
       # One ephemeral environment per version (setuptools: ctranslate2 4.3.x imports pkg_resources). whisper.cpp runs in the first pass and is
       # skipped afterwards (bench.py resumes from results/).
       - name: Run benchmark
+        env:
+          ENGINES: ${{ matrix.os == 'windows-11-arm' && 'sherpa' || 'cpp,sherpa' }}
         run: |
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "cpp,sherpa,ct2@$v" \
+            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "$ENGINES,ct2@$v" \
               --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 
