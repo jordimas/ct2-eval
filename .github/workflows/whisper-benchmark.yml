@@ -29,7 +29,7 @@ on:
 env:
   CT2_VERSIONS: "4.9.4"
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "50358825440"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
+  CT2_NEW_RUN: "50358825440"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@new Openblas"
 
 jobs:
   whisper-benchmark:
@@ -148,7 +148,7 @@ jobs:
           WHEEL: ${{ steps.newwheel.outputs.wheel }}
         run: |
           uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; print('CI build:', ctranslate2.__version__, ctranslate2.__file__)"
-          uv run --with "$WHEEL" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@ci-$CT2_NEW_RUN" \
+          uv run --with "$WHEEL" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@new Openblas" \
             --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Summary
