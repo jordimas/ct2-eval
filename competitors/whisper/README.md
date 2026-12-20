@@ -41,3 +41,20 @@ The console shows progress only. Results go to `results/`:
 ## sherpa-onnx (opt-in)
 
 Not part of the default local run (the CI workflow does include it). `make install-sherpa sherpa-models`, then `uv run bench.py --backends sherpa` (or `--backends cpp,ct2,sherpa`). CPU only, fp32 and int8, greedy search only (always reported as beam 1).
+
+### ONNX Runtime on CUDA
+
+Use a separate Python 3.10 environment with CUDA 12, cuDNN 9 and the benchmark's
+audio and scoring dependencies. The tested versions were torch 2.8.0,
+transformers 4.55.4, optimum 2.3.1, optimum-onnx 0.1.0, onnx 1.23.2,
+onnxruntime-gpu 1.23.2 and NumPy 2.x. Keep the CUDA libraries on the loader path.
+
+```sh
+python export_ort.py medium large-v3
+python bench.py --device cuda --backends ort --beams 5
+python -I summary.py results/results.json
+```
+
+The FP16 backend uses Transformers generation with ONNX Runtime I/O binding.
+It checks the CUDA provider for each graph and disables session fallback.
+ONNX Runtime can still schedule individual operations such as shape calculations on CPU.

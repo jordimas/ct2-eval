@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CUDA inference benchmarks · Tesla T4</title>
+<style>
+body{margin:auto;padding:3vw;max-width:1060px;background:#f6f8fa;color:#17283a;font:16px/1.55 system-ui}
+header{background:#10293e;color:white;padding:4%;border-radius:14px}header small{color:#81e1d1;letter-spacing:.1em}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.1;margin:.5em 0}h2{margin:2em 0 .4em}
+p,li{max-width:82ch}a{color:#006660}nav a{margin-right:1em}nav{padding:1em 0}
+div{overflow:auto}table{border-collapse:collapse;background:white;width:100%;font:14px/1.5 system-ui;font-variant-numeric:tabular-nums}
+td,th{padding:9px;text-align:right;white-space:nowrap;border-bottom:1px solid #dfe6ea}th{background:#dbe8ed}td:first-child,th:first-child{text-align:left}
+tr.ct{background:#ddf5ed}li{margin:.8em 0}footer{margin-top:3em;border-top:1px solid #abc}
+</style></head><body>
+<header><small>20 DEC 2026 · NVIDIA TESLA T4 · 33 MEASUREMENTS</small>
+<h1>CUDA inference benchmarks</h1>
+<p>CTranslate2 led Whisper on speed and outpaced Hugging Face on T5Gemma. For Gemma 3, CTranslate2 led FP16 throughput, while llama.cpp led INT8 generation and translation.</p></header>
+<nav><a href="#whisper">Whisper</a><a href="#t5gemma">T5Gemma</a><a href="#gemma">Generation</a><a href="#gemma-translate">Translation</a><a href="#issues">Open issues</a></nav>
+<p>Each row averages three timed runs after warm-up with two CPU threads. Green rows identify CTranslate2 4.9.3. Lower time and word error rate (WER) are better. Higher tokens/s, F1 and BLEU are better. Compare quality within the same task and model.</p>
+<h2 id="whisper">Whisper · speech recognition</h2>
+<p>On roughly two minutes of FLEURS US English audio with beam 5, CTranslate2 FP16 matched Hugging Face and ONNX Runtime WER on both models. On large-v3, whisper.cpp FP16 had the lowest WER at 4.42% versus 4.76% for CTranslate2.</p>
+<table><tr><th>FP16 time divided by CTranslate2 time</th><th>Medium</th><th>Large-v3</th></tr>
+<tr><td>Hugging Face</td><td>3.55×</td><td>3.07×</td></tr>
+<tr><td>ONNX Runtime</td><td>1.56×</td><td>1.41×</td></tr>
+<tr><td>whisper.cpp</td><td>1.69×</td><td>1.23×</td></tr></table>
+<p>RTF is processing time divided by audio duration. ONNX Runtime GPU 1.23.2 used CUDA for all three sessions. Individual operations such as shape calculations may run on CPU. Its generation wrapper used Transformers 4.55.4. The Hugging Face baseline used 5.20.2.</p>
+<div><table><tr><th>model</th><th>engine</th><th>compute</th><th>WER %</th><th>avg time s</th><th>std s</th><th>RTF</th></tr>
+<tr class="ct"><td>large-v3</td><td>CTranslate2</td><td>fp16</td><td>4.76</td><td>9.45</td><td>0.02</td><td>0.080</td></tr>
+<tr><td>large-v3</td><td>whisper.cpp</td><td>fp16</td><td>4.42</td><td>11.59</td><td>0.03</td><td>0.098</td></tr>
+<tr><td>large-v3</td><td>ONNX Runtime</td><td>fp16</td><td>4.76</td><td>13.37</td><td>0.10</td><td>0.113</td></tr>
+<tr><td>large-v3</td><td>HF transformers</td><td>fp16</td><td>4.76</td><td>29.05</td><td>0.12</td><td>0.246</td></tr>
+<tr class="ct"><td>large-v3</td><td>CTranslate2</td><td>int8</td><td>5.44</td><td>9.48</td><td>0.14</td><td>0.080</td></tr>
+<tr><td>large-v3</td><td>whisper.cpp</td><td>int8</td><td>4.76</td><td>11.02</td><td>0.02</td><td>0.093</td></tr>
+<tr class="ct"><td>medium</td><td>CTranslate2</td><td>fp16</td><td>4.08</td><td>5.63</td><td>0.02</td><td>0.048</td></tr>
+<tr><td>medium</td><td>ONNX Runtime</td><td>fp16</td><td>4.08</td><td>8.81</td><td>0.25</td><td>0.075</td></tr>
+<tr><td>medium</td><td>whisper.cpp</td><td>fp16</td><td>4.76</td><td>9.52</td><td>1.48</td><td>0.081</td></tr>
+<tr><td>medium</td><td>HF transformers</td><td>fp16</td><td>4.08</td><td>19.96</td><td>0.60</td><td>0.169</td></tr>
+<tr class="ct"><td>medium</td><td>CTranslate2</td><td>int8</td><td>4.76</td><td>5.71</td><td>0.35</td><td>0.048</td></tr>
+<tr><td>medium</td><td>whisper.cpp</td><td>int8</td><td>4.42</td><td>8.34</td><td>0.01</td><td>0.071</td></tr>
+</table></div><nav><a href="whisper-cuda.html">CI report</a><a href="whisper-cuda.json">JSON</a><a href="whisper-cuda.md">Markdown</a></nav>
+<h2 id="t5gemma">T5Gemma · English to Mexican Spanish</h2>
+<p>On 20 WMT24++ segments with greedy decoding and batch size one, CTranslate2 FP16 generated 6.0× as many tokens per second as Hugging Face on B-B and 2.4× on 2B-2B. BLEU differed by less than half a point for both. INT8 raised 2B-2B throughput from 32.9 to 43.6 tokens/s with BLEU rising from 44.06 to 44.53.</p>
+<div><table><tr><th>model</th><th>engine</th><th>compute</th><th>BLEU</th><th>avg time s</th><th>std s</th><th>tokens/s</th><th>avg tokens</th></tr>
+<tr class="ct"><td>t5gemma-2b-2b-prefixlm-it</td><td>CTranslate2</td><td>fp16</td><td>44.06</td><td>47.85</td><td>0.10</td><td>32.9</td><td>78.8</td></tr>
+<tr><td>t5gemma-2b-2b-prefixlm-it</td><td>HF transformers</td><td>fp16</td><td>44.51</td><td>119.24</td><td>1.75</td><td>13.6</td><td>81.0</td></tr>
+<tr class="ct"><td>t5gemma-2b-2b-prefixlm-it</td><td>CTranslate2</td><td>int8</td><td>44.53</td><td>35.98</td><td>0.08</td><td>43.6</td><td>78.5</td></tr>
+<tr class="ct"><td>t5gemma-b-b-prefixlm-it</td><td>CTranslate2</td><td>fp16</td><td>14.47</td><td>10.74</td><td>0.21</td><td>215.7</td><td>115.9</td></tr>
+<tr><td>t5gemma-b-b-prefixlm-it</td><td>HF transformers</td><td>fp16</td><td>14.36</td><td>62.19</td><td>0.37</td><td>35.9</td><td>111.5</td></tr>
+<tr class="ct"><td>t5gemma-b-b-prefixlm-it</td><td>CTranslate2</td><td>int8</td><td>18.99</td><td>7.17</td><td>0.26</td><td>196.7</td><td>70.5</td></tr>
+</table></div><nav><a href="t5gemma-cuda.html">CI report</a><a href="t5gemma-cuda.json">JSON</a><a href="t5gemma-cuda.md">Markdown</a></nav>
+<h2 id="gemma">Gemma 3 · question answering</h2>
+<p>On 20 SQuAD prompts with a 64-token limit, CTranslate2 led FP16 tokens/s on both models. The engines generated different numbers of tokens, so elapsed time alone can give a misleading comparison. F1 measures answer overlap on this small sample.</p>
+<div><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>F1</th></tr>
+<tr class="ct"><td>gemma-3-1b-it</td><td>CTranslate2</td><td>fp16</td><td>72.0</td><td>16.8</td><td>4.65</td><td>0.03</td><td>57.4</td></tr>
+<tr><td>gemma-3-1b-it</td><td>llama.cpp</td><td>fp16</td><td>61.3</td><td>17.2</td><td>5.63</td><td>0.03</td><td>55.1</td></tr>
+<tr><td>gemma-3-1b-it</td><td>HF transformers</td><td>fp16</td><td>13.5</td><td>64.0</td><td>94.79</td><td>9.43</td><td>55.1</td></tr>
+<tr><td>gemma-3-1b-it</td><td>llama.cpp</td><td>int8</td><td>94.0</td><td>21.4</td><td>4.56</td><td>0.07</td><td>54.5</td></tr>
+<tr class="ct"><td>gemma-3-1b-it</td><td>CTranslate2</td><td>int8</td><td>68.4</td><td>16.6</td><td>4.85</td><td>0.36</td><td>64.9</td></tr>
+<tr><td>gemma-3-270m</td><td>llama.cpp</td><td>fp16</td><td>167.8</td><td>52.6</td><td>6.27</td><td>0.05</td><td>25.3</td></tr>
+<tr class="ct"><td>gemma-3-270m</td><td>CTranslate2</td><td>fp16</td><td>177.6</td><td>64.0</td><td>7.21</td><td>0.71</td><td>0.0</td></tr>
+<tr><td>gemma-3-270m</td><td>HF transformers</td><td>fp16</td><td>24.3</td><td>64.0</td><td>52.77</td><td>3.99</td><td>0.0</td></tr>
+<tr><td>gemma-3-270m</td><td>llama.cpp</td><td>int8</td><td>285.2</td><td>58.2</td><td>4.09</td><td>0.03</td><td>27.4</td></tr>
+<tr class="ct"><td>gemma-3-270m</td><td>CTranslate2</td><td>int8</td><td>163.2</td><td>52.7</td><td>6.46</td><td>0.43</td><td>24.7</td></tr>
+</table></div><nav><a href="gemma-cuda.html">CI report</a><a href="gemma-cuda.json">JSON</a><a href="gemma-cuda.md">Markdown</a></nav>
+<h2 id="gemma-translate">Gemma 3 1B-IT · English to Mexican Spanish</h2>
+<p>On 50 WMT24++ prompts, llama.cpp INT8 generated 109.4 tokens/s versus 83.3 for CTranslate2 INT8, a 31% lead. CTranslate2 led FP16 at 79.7 tokens/s. BLEU ranged from 7.6 to 7.8 across engines.</p>
+<div><table><tr><th>model</th><th>engine</th><th>compute</th><th>tokens/s</th><th>avg tokens</th><th>avg time s</th><th>std s</th><th>BLEU</th></tr>
+<tr class="ct"><td>gemma-3-1b-it</td><td>CTranslate2</td><td>fp16</td><td>79.7</td><td>40.7</td><td>25.52</td><td>0.28</td><td>7.7</td></tr>
+<tr><td>gemma-3-1b-it</td><td>llama.cpp</td><td>fp16</td><td>75.4</td><td>42.0</td><td>27.84</td><td>0.08</td><td>7.6</td></tr>
+<tr><td>gemma-3-1b-it</td><td>HF transformers</td><td>fp16</td><td>13.7</td><td>41.7</td><td>152.67</td><td>14.28</td><td>7.6</td></tr>
+<tr><td>gemma-3-1b-it</td><td>llama.cpp</td><td>int8</td><td>109.4</td><td>40.7</td><td>18.58</td><td>0.14</td><td>7.6</td></tr>
+<tr class="ct"><td>gemma-3-1b-it</td><td>CTranslate2</td><td>int8</td><td>83.3</td><td>41.4</td><td>24.82</td><td>1.50</td><td>7.8</td></tr>
+</table></div><nav><a href="gemma-translate-cuda.html">CI report</a><a href="gemma-translate-cuda.json">JSON</a><a href="gemma-translate-cuda.md">Markdown</a></nav>
+<h2 id="issues">Open issues and priorities</h2>
+<p>These timings cover the full generation path. They do not isolate CUDA kernel performance. llama.cpp uses Q8_0 for INT8. To compare kernels directly, profile prefill and token decoding separately at matched sequence lengths, batch sizes and weight formats.</p>
+<ol>
+<li><b>Gemma 3 270M quality.</b> Both CTranslate2 and Hugging Face FP16 scored zero F1 and averaged the full 64 tokens. llama.cpp scored 25.3. Compare raw answers, prompt tokens and stopping rules before attributing this gap to an engine.</li>
+<li><b>Gemma 3 1B-IT output length.</b> FP16 answers averaged 16.8 tokens for CTranslate2 and 64 for Hugging Face. INT8 F1 was 64.9 for CTranslate2 and 54.5 for llama.cpp. Check end-of-sequence handling and score the same answer spans.</li>
+<li><b>Whisper INT8.</b> CTranslate2 took slightly longer than FP16 on both models and WER increased by 0.68 percentage points each. Prefer FP16 on this T4 for these workloads.</li>
+<li><b>Gemma INT8 speed.</b> Profile decoder kernels and quantization overhead on both sizes. llama.cpp led all three INT8 throughput comparisons.</li>
+<li><b>T5Gemma memory.</b> Loading CTranslate2 2B-2B after Hugging Face exhausted GPU memory. A fresh process completed the remaining runs. Isolate engines in future tests.</li>
+<li><b>Coverage.</b> Repeat on L4, A100 and H100 with larger samples and alternating engine order. Some builds ran concurrently with measurements. Small timing differences may reflect host load.</li>
+</ol>
+<footer><p>These results support prioritizing CTranslate2 for encoder-decoder inference on the T4 and investigating decoder-only INT8 performance. The linked files contain per-run summaries, settings and version details. Resumed runs may show the last backend in settings. The result rows identify the engine for each measurement.</p></footer>
+</body></html>

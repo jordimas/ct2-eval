@@ -148,6 +148,11 @@ def hf(name, device, threads, compute):
             q.engine = next((e for e in ("qnnpack", "fbgemm", "onednn") if e in q.supported_engines), "none")
         m = torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
 
+    return transcription(p, m, device, dtype)
+
+
+def transcription(p, m, device, dtype):
+    import torch
     def gen(path, lang, beam):
         out = []
         for c in chunks(path):
@@ -201,18 +206,42 @@ def sherpa(name, device, threads, compute):
     return run
 
 
-BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt-in: --backends sherpa (see README)
+def ort(name, device, threads, compute):
+    import torch
+    import onnxruntime
+    from optimum.onnxruntime import ORTModelForSpeechSeq2Seq
+    from transformers import WhisperProcessor
+
+    torch.set_num_threads(threads)
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = threads
+    processor = WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
+    model = ORTModelForSpeechSeq2Seq.from_pretrained(
+        HERE / f"models/ort-{name}", provider="CUDAExecutionProvider",
+        session_options=options, use_io_binding=True, use_cache=True,
+    )
+    for part in (model.encoder, model.decoder, model.decoder_with_past):
+        if part is None or part.session.get_providers()[0] != "CUDAExecutionProvider":
+            raise RuntimeError("Whisper requires CUDA for all three ONNX sessions")
+        part.session.disable_fallback()
+    print("CUDAExecutionProvider active for encoder, decoder and cached decoder")
+    return transcription(processor, model, device, torch.float16)
+
+
+BACKENDS = {"ort": ort, "cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt-in: --backends sherpa (see README)
 
 
 def base(b):
     return b.split("@")[0]  # "ct2@4.9.3": CTranslate2, expected to be installed at that version
 # Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
 COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
-           "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},
+           "cuda": {"ort": ["fp16"], "cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},
            "mps": {"hf": ["fp16"]}}  # Apple GPU (Metal Performance Shaders): PyTorch only
 
 
 def available(b, device):
+    if b == "ort":
+        return device == "cuda"
     if device == "cpu":
         return True
     if b == "sherpa":
@@ -303,11 +332,13 @@ def report():
     hw = hardware()
     json.dump({"date": datetime.datetime.now().astimezone().isoformat(), "hardware": hw,
                "software": {**prev_software, "python": platform.python_version(), "whisper.cpp": whisper_cpp,
-                            **{p: version(p) for p in ("transformers", "torch")},
+                            **({p: version(p) for p in ("onnxruntime-gpu", "optimum-onnx")} |
+                               {"ort_transformers": version("transformers")} if a.backends == "ort" else
+                               {p: version(p) for p in ("transformers", "torch")}),
                             "ctranslate2": sorted(set(prev_software.get("ctranslate2") or []) | ({version("ctranslate2")} if "ct2" in map(base, a.backends.split(",")) else set()))},
                "settings": vars(a), "results": [dict(zip(hdr, r)) for r in rows]},
               open(out_dir / "results.json", "w"), indent=2, default=str)
-    NAMES = {"cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
+    NAMES = {"ort": "ONNX Runtime", "cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
     for device, group, beam in dict.fromkeys((r[0], "int8" if r[1] == "int8" else "float", r[4]) for r in rows):  # one table per device, compute class and beam size (sherpa-onnx is greedy-only: beam 1)
