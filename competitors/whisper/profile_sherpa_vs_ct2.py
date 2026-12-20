@@ -8,11 +8,14 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="medium")
 ap.add_argument("--threads", type=int, default=2)
 ap.add_argument("--repeats", type=int, default=2)
+ap.add_argument("--skip-sherpa", action="store_true")
+ap.add_argument("--label", default="")
 a = ap.parse_args()
 HERE = Path(__file__).parent
 WAVS = sorted((HERE / "data/en_us").glob("*.wav"))
 AUDIO = [sf.read(w, dtype="float32")[0][:480000] for w in WAVS]  # <= 30 s each, like bench.py
-print(f"{len(AUDIO)} chunks, {sum(len(x) for x in AUDIO) / 16000:.0f} s audio, threads={a.threads}\n")
+import os
+print(f"{len(AUDIO)} chunks, {sum(len(x) for x in AUDIO) / 16000:.0f} s audio, threads={a.threads} {a.label} CT2_USE_EXPERIMENTAL_PACKED_GEMM={os.environ.get('CT2_USE_EXPERIMENTAL_PACKED_GEMM', '0')}\n")
 
 import ctranslate2, transformers as T, sherpa_onnx, onnxruntime as ort
 print("ctranslate2", ctranslate2.__version__, "| sherpa-onnx", sherpa_onnx.__version__, "| onnxruntime", ort.__version__)
@@ -44,6 +47,8 @@ for compute in ("int8", "fp32"):
     rows.append((compute, "CTranslate2", t_feat, t_enc, t_all - t_enc, t_feat + t_all, ntok))
     del m
 
+    if a.skip_sherpa:
+        continue
     # ---- sherpa-onnx (whole pipeline, C++ features inside)
     d = HERE / f"models/sherpa-{a.model}"
     sfx = ".int8.onnx" if compute == "int8" else ".onnx"
@@ -59,18 +64,53 @@ for compute in ("int8", "fp32"):
     sherpa_all()  # warm-up
     t_s = best(sherpa_all)
     ntok_s = sherpa_all()
-    # encoder alone through a plain onnxruntime session (same ONNX file, same threads; features precomputed)
+    # same ONNX files through plain onnxruntime sessions: encoder, then a hand-written greedy decoder loop timed on its own
     so = ort.SessionOptions(); so.intra_op_num_threads = a.threads
-    sess = ort.InferenceSession(str(enc_p), so, providers=["CPUExecutionProvider"])
-    name = sess.get_inputs()[0].name
+    enc = ort.InferenceSession(str(enc_p), so, providers=["CPUExecutionProvider"])
+    dec = ort.InferenceSession(str(dec_p), so, providers=["CPUExecutionProvider"])
+    name = enc.get_inputs()[0].name
     mel = [f.astype(np.float32) for f in F]
-    sess.run(None, {name: mel[0]})
-    t_e = best(lambda: [sess.run(None, {name: x}) for x in mel])
+    outs = [enc.run(None, {name: x}) for x in mel]
+    t_e = best(lambda: [enc.run(None, {name: x}) for x in mel])
+    print(f"[{compute}] decoder inputs:", [(i.name, i.shape, i.type) for i in dec.get_inputs()])
+    print(f"[{compute}] encoder outputs:", [(o.name, o.shape) for o in enc.get_outputs()])
+    t_d, n_d = None, 0
+    try:
+        sig = {i.name: i for i in dec.get_inputs()}
+        cache_names = [n for n in sig if "self" in n]
+        cross_names = [n for n in sig if "cross" in n]
+        EOT = proc.tokenizer.eos_token_id
+
+        def decode_loop(cross):
+            feeds = {n: np.zeros([x if isinstance(x, int) else 1 for x in sig[n].shape], np.float32) for n in cache_names}
+            feeds.update(dict(zip(cross_names, cross)))
+            toks, off, steps = np.array([prompt], np.int64), 0, 0
+            while steps < 128:
+                feeds["tokens"] = toks
+                feeds["offset"] = np.array([off], np.int64)
+                o = dec.run(None, feeds)
+                for n, v in zip(cache_names, o[1:]):
+                    feeds[n] = v
+                off += toks.shape[1]
+                nxt = int(o[0][0, -1].argmax())
+                steps += 1
+                if nxt == EOT:
+                    break
+                toks = np.array([[nxt]], np.int64)
+            return steps
+        decode_loop(outs[0])
+        t_d = best(lambda: [decode_loop(o) for o in outs])
+        n_d = sum(decode_loop(o) for o in outs)
+    except Exception as e:
+        print(f"[{compute}] direct decoder timing failed: {type(e).__name__}: {e}")
     rows.append((compute, "sherpa-onnx", None, t_e, t_s - t_e, t_s, ntok_s))
+    if t_d is not None:
+        rows.append((compute, "ORT hand loop (enc+dec)", None, t_e, t_d, t_e + t_d, n_d))
 
 print("\n| compute | engine | features s | encoder s | decoder s (incl. features for sherpa) | total s | tokens | decoder ms/token |")
 print("|---|---|---|---|---|---|---|---|")
 for c, e, f, enc, dec, tot, n in rows:
     print(f"| {c} | {e} | {'%.1f' % f if f is not None else 'in decoder/total'} | {enc:.1f} | {dec:.1f} | {tot:.1f} | {n} | {1000 * dec / max(n, 1):.1f} |")
-print("\nCT2 'decoder' = generate() - encode(); total adds Python/HF feature extraction. sherpa total includes its own C++ features;"
+print("\nORT hand loop = same sherpa ONNX files, our own greedy loop, decoder timed directly (steps include the 4 prompt tokens in one step).")
+print("CT2 'decoder' = generate() - encode(); total adds Python/HF feature extraction. sherpa total includes its own C++ features;"
       " its encoder row is a separate onnxruntime session (pip version may differ from sherpa's bundled one).")
