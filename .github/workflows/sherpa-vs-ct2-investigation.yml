@@ -3,6 +3,8 @@ name: sherpa-vs-ct2-investigation
 # Why is sherpa-onnx faster than CTranslate2 on ubuntu-22.04-arm at beam 1 (int8 107 s vs 116 s, fp32 180 s vs 242 s on 120 s of audio)?
 # Splits both into feature extraction / encoder / decoder, and logs the CPU, CT2 ISA/GEMM backends and ORT build.
 on:
+  push:
+    branches: [investigate-sherpa-vs-ct2]  # lets the branch run before the file is on main
   workflow_dispatch:
     inputs:
       threads:
@@ -33,7 +35,7 @@ jobs:
           CT2_VERBOSE: "1"   # CTranslate2 prints the selected ISA, GEMM backend and int8 backend at load
         run: |
           uv run --with "ctranslate2==4.9.4" --with "setuptools<81" --with sherpa-onnx --with onnxruntime \
-            python profile_sherpa_vs_ct2.py --threads "${{ inputs.threads }}" 2>&1 | tee profile.log
+            python profile_sherpa_vs_ct2.py --threads "${{ inputs.threads || '2' }}" 2>&1 | tee profile.log
           { echo '### sherpa-onnx vs CTranslate2 (ubuntu-22.04-arm, medium, greedy)'; sed -n '/^| compute/,$p' profile.log; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: always()
