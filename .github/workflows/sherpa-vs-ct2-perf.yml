@@ -1,0 +1,64 @@
+name: sherpa-vs-ct2-perf
+
+# fp32 gap on ubuntu-22.04-arm (CT2 94 s vs sherpa-onnx 69 s on 5 clips): sample both with perf, and compare the ORT version bundled in
+# sherpa-onnx with the pip one (the earlier encoder timing used pip onnxruntime 1.23.2, so sherpa's decoder time was a bad subtraction).
+on:
+  push:
+    branches: [investigate-sherpa-vs-ct2]
+    paths: [.github/workflows/sherpa-vs-ct2-perf.yml, competitors/whisper/perf_probe.py, competitors/whisper/ort_probe.py]
+  workflow_dispatch:
+
+jobs:
+  perf:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: competitors/whisper
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Models
+        run: |
+          make install-ct2 CT2_VERSION=4.9.4
+          make ct2-models sherpa-models MODELS=medium
+      - name: Tools
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq linux-tools-$(uname -r) || sudo apt-get install -y -qq linux-tools-generic linux-tools-azure
+          sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          PERF=$(ls /usr/lib/linux-tools/*/perf | head -1); echo "PERF=$PERF" >> "$GITHUB_ENV"; $PERF --version
+      - name: Bundled onnxruntime in sherpa-onnx
+        run: |
+          uv run --with sherpa-onnx python -I -c "
+          import sherpa_onnx, pathlib, glob
+          root = pathlib.Path(sherpa_onnx.__file__).parent.parent
+          print('sherpa-onnx', sherpa_onnx.__version__)
+          for f in glob.glob(str(root / '**/libonnxruntime*'), recursive=True): print(f)
+          " | tee ort-bundled.txt
+          for f in $(grep libonnxruntime ort-bundled.txt | head -1); do strings -a "$f" | grep -m3 -E '^1\.[0-9]+\.[0-9]+$' || true; done | tee -a ort-bundled.txt
+      - name: ORT versions, encoder only
+        run: |
+          for v in 1.23.2 1.20.1 1.18.1; do
+            uv run --with onnxruntime==$v --with "setuptools<81" python -u ort_probe.py 2>&1 | grep -E "^onnxruntime|^top ops|Error" | tee -a ort-versions.txt || true
+          done
+      - name: perf, CTranslate2 fp32
+        run: |
+          $PERF record -F 199 -o ct2.data -- uv run --with "ctranslate2==4.9.4" --with "setuptools<81" python -u perf_probe.py ct2 60 2>&1 | tee ct2-run.txt
+          $PERF report -i ct2.data --sort dso,symbol --percent-limit 1.5 --stdio 2>/dev/null | head -45 | tee ct2-perf.txt
+      - name: perf, sherpa-onnx fp32
+        run: |
+          $PERF record -F 199 -o sherpa.data -- uv run --with sherpa-onnx python -u perf_probe.py sherpa 60 2>&1 | tee sherpa-run.txt
+          $PERF report -i sherpa.data --sort dso,symbol --percent-limit 1.5 --stdio 2>/dev/null | head -45 | tee sherpa-perf.txt
+      - name: Summary
+        if: always()
+        run: |
+          { for f in ort-bundled.txt ort-versions.txt ct2-run.txt ct2-perf.txt sherpa-run.txt sherpa-perf.txt; do echo "#### $f"; echo '```'; cat $f 2>/dev/null; echo '```'; done; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: sherpa-vs-ct2-perf
+          path: |
+            competitors/whisper/*.txt
