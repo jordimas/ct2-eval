@@ -17,8 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        threads: [1, 2, 4]
-    timeout-minutes: 90
+        compute: [int8, fp32]
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -38,13 +38,13 @@ jobs:
         env:
           CT2_VERBOSE: "1"   # CTranslate2 prints the selected ISA, GEMM backend and int8 backend at load
         run: |
-          run() { uv run --with "ctranslate2==4.9.4" --with "setuptools<81" --with sherpa-onnx --with onnxruntime python profile_sherpa_vs_ct2.py --threads "${{ matrix.threads }}" "$@" 2>&1 | tee -a profile.log; }
+          run() { uv run --with "ctranslate2==4.9.4" --with "setuptools<81" --with sherpa-onnx --with onnxruntime python -u profile_sherpa_vs_ct2.py --threads 2 --compute "${{ matrix.compute }}" "$@" 2>&1 | tee -a profile.log; }
           run
           echo "=== CTranslate2 with CT2_USE_EXPERIMENTAL_PACKED_GEMM=1" | tee -a profile.log
           CT2_USE_EXPERIMENTAL_PACKED_GEMM=1 run --skip-sherpa --label packed-gemm
-          { echo '### sherpa-onnx vs CTranslate2 (ubuntu-22.04-arm, medium, greedy, ${{ matrix.threads }} threads)'; grep -E '^\||^ORT|^CT2|^\[|^[0-9]+ chunks|^=== ' profile.log | grep -v ctranslate2\] ; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### sherpa-onnx vs CTranslate2 (ubuntu-22.04-arm, medium, greedy, ${{ matrix.compute }}, 2 threads)'; grep -E '^\||^ORT|^CT2|^\[|^[0-9]+ chunks|^=== ' profile.log | grep -v ctranslate2\] ; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: sherpa-vs-ct2-${{ matrix.threads }}t
+          name: sherpa-vs-ct2-${{ matrix.compute }}
           path: competitors/whisper/profile.log

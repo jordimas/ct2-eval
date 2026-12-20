@@ -7,12 +7,14 @@ import numpy as np, soundfile as sf
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="medium")
 ap.add_argument("--threads", type=int, default=2)
-ap.add_argument("--repeats", type=int, default=2)
+ap.add_argument("--repeats", type=int, default=1)
+ap.add_argument("--compute", default="int8,fp32")
+ap.add_argument("--clips", type=int, default=5)
 ap.add_argument("--skip-sherpa", action="store_true")
 ap.add_argument("--label", default="")
 a = ap.parse_args()
 HERE = Path(__file__).parent
-WAVS = sorted((HERE / "data/en_us").glob("*.wav"))
+WAVS = sorted((HERE / "data/en_us").glob("*.wav"))[:a.clips]
 AUDIO = [sf.read(w, dtype="float32")[0][:480000] for w in WAVS]  # <= 30 s each, like bench.py
 import os
 print(f"{len(AUDIO)} chunks, {sum(len(x) for x in AUDIO) / 16000:.0f} s audio, threads={a.threads} {a.label} CT2_USE_EXPERIMENTAL_PACKED_GEMM={os.environ.get('CT2_USE_EXPERIMENTAL_PACKED_GEMM', '0')}\n")
@@ -33,7 +35,7 @@ def best(f):  # lowest of N repeats: least noisy on shared runners
 
 
 rows = []
-for compute in ("int8", "fp32"):
+for compute in a.compute.split(","):
     # ---- CTranslate2
     m = ctranslate2.models.Whisper(str(HERE / f"models/ct2-{a.model}"), device="cpu", intra_threads=a.threads,
                                    compute_type={"int8": "int8", "fp32": "float32"}[compute])
