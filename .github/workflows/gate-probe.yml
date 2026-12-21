@@ -1,0 +1,60 @@
+name: Whisper tiny release gate investigation
+on:
+  push:
+    branches: [eval/gate-50797018225]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      CT2_VERBOSE: '1'
+      CT2_FORCE_CPU_ISA: AVX2
+      ONEDNN_MAX_CPU_ISA: AVX2
+      DNNL_MAX_CPU_ISA: AVX2
+      CT2_USE_MKL: '0'
+      CT2_CPU_ALLOCATOR_CACHE_MB: '0'
+      MKL_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      VECLIB_MAXIMUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare common environment and audio
+        run: |
+          lscpu
+          mkdir results
+          python -m pip install -q ctranslate2==4.9.4 faster-whisper==1.0.2 requests==2.34.2 jiwer==4.0.0 datasets==5.1.0 soundfile==0.14.0 transformers==5.24.0 'setuptools<81'
+          python -m pip freeze > results/packages.txt
+          python gate_probe.py prepare
+      - name: Fetch wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in 50472917455 50797018225 50662726050; do
+            gh run download "$id" -R OpenNMT/CTranslate2 -n python-wheels-Linux-auto64 -D "$id"
+            python -m pip install -q --no-deps --target "$id/site" "$id"/*-cp312-cp312-*.whl
+          done
+      - name: Compare gate and full validation set
+        run: |
+          python gate_probe.py pypi 73
+          for id in 50797018225 50472917455 50662726050; do
+            PYTHONPATH=$id/site python gate_probe.py "$id" 73
+          done
+      - name: Compare backend and ISA controls
+        run: |
+          for id in 50472917455 50797018225; do
+            export PYTHONPATH=$id/site
+            CT2_USE_MKL=1 python gate_probe.py mkl-$id 20
+            env -u ONEDNN_MAX_CPU_ISA -u DNNL_MAX_CPU_ISA -u CT2_FORCE_CPU_ISA python gate_probe.py native-$id 20
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: gate-probe
+          path: results/
