@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [1, 2, 3]
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     env:
@@ -27,8 +31,10 @@ jobs:
           python-version: '3.12'
       - name: Prepare common environment and audio
         run: |
-          lscpu
+          lscpu > cpu.txt
+          cat cpu.txt
           mkdir results
+          cp cpu.txt results/
           python -m pip install -q ctranslate2==4.9.4 faster-whisper==1.0.2 requests==2.34.2 jiwer==4.0.0 datasets==5.1.0 soundfile==0.14.0 transformers==5.24.0 'setuptools<81'
           python -m pip freeze > results/packages.txt
           python gate_probe.py prepare
@@ -36,25 +42,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for id in 50472917455 50797018225 50662726050; do
+          for id in 50472917455 50797018225; do
             gh run download "$id" -R OpenNMT/CTranslate2 -n python-wheels-Linux-auto64 -D "$id"
             python -m pip install -q --no-deps --target "$id/site" "$id"/*-cp312-cp312-*.whl
           done
-      - name: Compare gate and full validation set
+      - name: Match AVX2 hardware and isolate NumPy dispatch
         run: |
-          python gate_probe.py pypi 73
-          for id in 50797018225 50472917455 50662726050; do
-            PYTHONPATH=$id/site python gate_probe.py "$id" 73
-          done
-      - name: Compare backend and ISA controls
-        run: |
+          if ! grep -qw avx512f cpu.txt; then
+            unset DNNL_MAX_CPU_ISA ONEDNN_MAX_CPU_ISA CT2_FORCE_CPU_ISA
+          fi
           for id in 50472917455 50797018225; do
             export PYTHONPATH=$id/site
-            CT2_USE_MKL=1 python gate_probe.py mkl-$id 20
-            env -u ONEDNN_MAX_CPU_ISA -u DNNL_MAX_CPU_ISA -u CT2_FORCE_CPU_ISA python gate_probe.py native-$id 20
+            python gate_probe.py default-$id 73
+            OPENBLAS_CORETYPE=Haswell NPY_DISABLE_CPU_FEATURES=AVX512F,AVX512CD,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL python gate_probe.py haswell-$id 73
+            env -u ONEDNN_MAX_CPU_ISA -u DNNL_MAX_CPU_ISA -u CT2_FORCE_CPU_ISA python gate_probe.py native-$id 73
           done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: gate-probe
+          name: gate-probe-${{ matrix.host }}
           path: results/

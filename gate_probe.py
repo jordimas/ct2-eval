@@ -26,6 +26,11 @@ assert model.model.compute_type=='int8_float32'
 def transcribe(i):
     segments,_=model.transcribe(np.load(f'{i}.npy'),language='en',temperature=0.0,vad_filter=False)
     return ' '.join(s.text for s in segments).strip().lower()
+import hashlib
+with open('results/'+sys.argv[1]+'.hash','w') as f:
+    for i in range(len(rows)):
+        features=model.feature_extractor(np.load(f'{i}.npy'))
+        print(hashlib.sha256(features.tobytes()).hexdigest(),file=f)
 transcribe(0)
 start=time.monotonic()
 out=[]
