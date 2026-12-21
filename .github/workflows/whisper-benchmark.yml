@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.9.4 (PyPI) and a CI-built wheel (run 50358825440) against whisper.cpp and sherpa-onnx (WER, time, RTF).
+# Compares CTranslate2 4.9.4 (PyPI) and the CI-built wheel of OpenNMT/CTranslate2 PR 2256 (run 50662726050) against whisper.cpp and sherpa-onnx (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ on:
 env:
   CT2_VERSIONS: "4.9.4"
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "50358825440"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
+  CT2_NEW_RUN: "50662726050"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
 
 jobs:
   whisper-benchmark:
