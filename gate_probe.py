@@ -20,6 +20,9 @@ if sys.argv[1]=='prepare':
 import ctranslate2, jiwer
 from faster_whisper import WhisperModel
 print(ctranslate2.__file__)
+label=sys.argv[1].split('-')[0]
+if label!='pypi':
+    assert Path(ctranslate2.__file__).resolve().is_relative_to(Path(label,'site').resolve())
 rows=json.loads(Path('samples.json').read_text())[:int(sys.argv[2])]
 model=WhisperModel('model',device='cpu',compute_type='auto',cpu_threads=2,num_workers=1)
 assert model.model.compute_type=='int8_float32'
@@ -39,7 +42,7 @@ for i,(id,ref) in enumerate(rows):
     out.append([id,ref,hyp])
     if i+1 in (20,len(rows)):
         for norm in (False,True):
-            def clean(t):return re.sub('[^a-z0-9 ]','',t) if norm else t
+            def clean(t):return re.sub('[.,?!:;]','',t) if norm else t
             z=jiwer.process_words([clean(r) for _,r,h in out],[clean(h) for _,r,h in out])
             print(sys.argv[1],len(out),norm,z.wer,z.substitutions,z.deletions,z.insertions,round(time.monotonic()-start,2),flush=True)
         Path('results/'+sys.argv[1]+'.json').write_text(json.dumps(out,indent=2))
