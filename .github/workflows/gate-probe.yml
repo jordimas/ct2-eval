@@ -1,58 +1,108 @@
-name: Whisper tiny release gate investigation
+name: Whisper tiny oneDNN version sweep
 on:
   push:
     branches: [eval/gate-50797018225]
 permissions:
   contents: read
 jobs:
-  gate:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        host: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        version: ['3.1.1', '3.9.2', '3.10.2', '3.11.4', '3.12.5', '3.13', '3.13.5']
+    env:
+      V: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: OpenNMT/CTranslate2
+          ref: 4082b7433ea6e4b81f5d9bd3e9c83c67b86742af
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build static oneDNN
+        run: |
+          git submodule update --init --depth 1 third_party/cpu_features third_party/spdlog
+          bash python/tools/build_onednn.sh "$V" uxlfoundation/oneDNN "$PWD/prefix"
+          grep 'DNNL_VERSION_' prefix/include/oneapi/dnnl/dnnl_version.h
+      - name: Build CPU CTranslate2 and Python extension
+        run: |
+          export CTRANSLATE2_ROOT="$PWD/prefix"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-msse4.1 -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_DNNL=ON -DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH="$PWD/prefix" -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build build --target install -j 4
+          CMAKE_BUILD_PARALLEL_LEVEL=3 python -m pip install --no-deps --target "$V/site" ./python
+          mkdir -p "$V/lib"
+          cp -L prefix/lib/libctranslate2.so* "$V/lib/"
+          cp prefix/include/oneapi/dnnl/dnnl_version.h "$V/"
+          tar czf "$V.tgz" "$V"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cpu-${{ matrix.version }}
+          path: '*.tgz'
+  gate:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     env:
       CT2_VERBOSE: '1'
+      CT2_USE_MKL: '0'
       MKL_NUM_THREADS: '2'
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
       VECLIB_MAXIMUM_THREADS: '2'
       TOKENIZERS_PARALLELISM: 'false'
     steps:
+      - name: Check for EPYC 7763
+        id: cpu
+        run: |
+          lscpu
+          if grep -q 'EPYC 7763' /proc/cpuinfo; then echo 'match=yes' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
+        if: steps.cpu.outputs.match == 'yes'
       - uses: actions/setup-python@v6
+        if: steps.cpu.outputs.match == 'yes'
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v6
+        if: steps.cpu.outputs.match == 'yes'
+        with:
+          pattern: cpu-*
+          merge-multiple: true
       - name: Prepare common environment and audio
+        if: steps.cpu.outputs.match == 'yes'
         run: |
-          lscpu > cpu.txt
-          cat cpu.txt
           mkdir results
-          cp cpu.txt results/
+          lscpu > results/cpu.txt
           python -m pip install -q ctranslate2==4.9.4 faster-whisper==1.0.2 requests==2.34.2 jiwer==4.0.0 datasets==5.1.0 soundfile==0.14.0 transformers==5.24.0 'setuptools<81'
           python -m pip freeze > results/packages.txt
           python gate_probe.py prepare
-      - name: Fetch wheels
-        env:
-          GH_TOKEN: ${{ github.token }}
+          for a in *.tgz; do tar xzf "$a"; done
+      - name: Compare all builds on one CPU
+        if: steps.cpu.outputs.match == 'yes'
+        shell: bash
         run: |
-          for id in 50681867105 50797018225; do
-            gh run download "$id" -R OpenNMT/CTranslate2 -n python-wheels-Linux-auto64 -D "$id"
-            python -m pip install -q --no-deps --target "$id/site" "$id"/*-cp312-cp312-*.whl
-          done
-      - name: Repeat native Whisper tiny INT8 on PyPI, master and PR 2256
-        run: |
-          sha256sum model/model.bin */*-cp312-cp312-*.whl > results/sha256.txt
+          python gate_probe.py pypi-1 73
+          original_libs=${LD_LIBRARY_PATH:-}
           for i in 1 2 3; do
-            for id in pypi 50681867105 50797018225; do
-              unset PYTHONPATH
-              if [[ $id != pypi ]]; then export PYTHONPATH="$PWD/$id/site"; fi
-              python gate_probe.py "$id-$i" 20 | tee "results/$id-$i.txt"
+            n=20
+            if [[ $i == 1 ]]; then n=73; fi
+            for a in *.tgz; do
+              v=${a%.tgz}
+              export PYTHONPATH="$PWD/$v/site" LD_LIBRARY_PATH="$PWD/$v/lib:$original_libs"
+              ldd "$v"/site/ctranslate2/_ext*.so | grep libctranslate2
+              python gate_probe.py "$v-$i" "$n"
             done
           done
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && steps.cpu.outputs.match == 'yes'
         with:
           name: gate-probe-${{ matrix.host }}
           path: results/
