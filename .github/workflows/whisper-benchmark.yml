@@ -3,28 +3,8 @@ name: whisper-benchmark
 # Compares CTranslate2 4.9.4 (PyPI) and the CI-built wheel of OpenNMT/CTranslate2 PR 2256 (run 50797018225) against whisper.cpp and sherpa-onnx (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
-  workflow_dispatch:
-    inputs:
-      oses:
-        description: Runners as a JSON list (rerun a subset)
-        default: '["ubuntu-22.04", "ubuntu-22.04-arm", "windows-2022", "windows-2025", "windows-11-arm", "macos-15"]'
-        type: string
-      models:
-        description: Whisper models, comma separated (tiny for a smoke test)
-        default: medium
-        type: string
-      seconds:
-        description: Max seconds of audio
-        default: "120"
-        type: string
-      beams:
-        description: Beam sizes, e.g. "5" or "1,5". One table per beam size; sherpa-onnx is greedy-only, so it only appears in the beam 1 table.
-        default: "1,5"
-        type: string
-      runs:
-        description: Timed runs per configuration (average and std reported)
-        default: "3"
-        type: string
+  push:
+    branches: [eval/whisper-50797018225]
 
 env:
   CT2_VERSIONS: "4.9.4"
@@ -38,14 +18,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.oses) }}
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, windows-11-arm, macos-15]
     permissions:
       contents: read
     env:
-      MODELS: ${{ inputs.models }}
-      SECONDS_OF_AUDIO: ${{ inputs.seconds }}
-      RUNS: ${{ inputs.runs }}
-      BEAMS: ${{ inputs.beams }}
+      MODELS: "medium"
+      SECONDS_OF_AUDIO: "120"
+      RUNS: "3"
+      BEAMS: "1,5"
       DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
       PYTHONUTF8: "1"  # Windows defaults to cp1252 and fails on non-ASCII output (e.g. Turkish dotless i)
     defaults:
