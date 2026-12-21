@@ -1,0 +1,58 @@
+name: Whisper INT8 accuracy
+on:
+  push:
+    branches: [eval/accuracy-50797018225]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 85
+    defaults:
+      run:
+        shell: bash
+        working-directory: competitors/whisper
+    env:
+      UV_PYTHON: '3.12'
+      PYTHONUTF8: '1'
+      CT2_VERBOSE: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - if: runner.os == 'Windows'
+        run: choco install make -y --no-progress
+      - name: Convert one shared model
+        run: |
+          make install-ct2 CT2_VERSION=4.9.4
+          make ct2-models MODELS=medium
+          grep -m1 'model name' /proc/cpuinfo || echo "$PROCESSOR_IDENTIFIER"
+          sha256sum models/ct2-medium/model.bin
+      - name: Download CI wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in 50472917455 50797018225 50662726050; do
+            gh run download "$run" -R OpenNMT/CTranslate2 -n "python-wheels-${RUNNER_OS}-auto64" -D "$run"
+            sha256sum "$run"/*-cp312-cp312-*.whl
+          done
+      - name: Compare PyPI and all three CI builds on the same CPU
+        run: |
+          for run in 4.9.4 50797018225 50472917455 50662726050; do
+            if [[ $run == 4.9.4 ]]; then
+              package=ctranslate2==4.9.4
+            else
+              wheels=("$run"/*-cp312-cp312-*.whl)
+              package=${wheels[0]}
+            fi
+            uv run --with "$package" --with 'setuptools<81' bench.py --device cpu --backends "ct2@build-$run" --compute int8 --models medium --beams 1,5 --seconds 120 --runs 1
+          done
+          test "$(find results -name '*.txt' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: whisper-accuracy-${{ matrix.os }}
+          path: competitors/whisper/results/

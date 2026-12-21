@@ -176,6 +176,8 @@ def ct2(name, device, threads, compute):
         for c in chunks(path):
             f = p(c, sampling_rate=16000, return_tensors="np").input_features
             r = m.generate(ctranslate2.StorageView.from_array(f), [prompt], beam_size=beam)
+            with (out_dir / 'tokens.jsonl').open('a') as trace:
+                print(json.dumps([a.backends, beam, path.stem, r[0].sequences_ids[0]]), file=trace)
             out.append(p.decode(r[0].sequences_ids[0], skip_special_tokens=True).strip())
         return " ".join(out)
     return lambda *a: timed(lambda: gen(*a))
