@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir results
-          for run in 50472917455 51038758723; do
+          for run in 50472917455 50681867105 51038758723; do
             gh run download "$run" -R OpenNMT/CTranslate2 -n "python-wheels-${RUNNER_OS}-auto64" -D "$run"
             sha256sum "$run"/*-cp312-cp312-*.whl >> results/hashes
           done
@@ -56,9 +56,9 @@ jobs:
       - name: Score control and paired shards
         if: steps.cpu.outputs.match == 'yes'
         run: |
-          builds='50472917455 51038758723'
-          if [[ $SHARD == 1 ]]; then builds='51038758723 50472917455'; fi
-          for trial in 1 2 3; do
+          builds='50472917455 50681867105 51038758723'
+          if [[ $SHARD == 1 ]]; then builds='51038758723 50681867105 50472917455'; fi
+          for trial in 1; do
             for run in pypi $builds; do
             package=ctranslate2==4.9.4
             if [[ $run != pypi ]]; then wheels=("$run"/*-cp312-cp312-*.whl); package=${wheels[0]}; fi

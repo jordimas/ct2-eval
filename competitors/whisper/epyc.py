@@ -33,7 +33,7 @@ if build == 'prepare':
     with urllib.request.urlopen(ROOT + 'test.tsv') as stream:
         rows = sorted((l.split('\t') for l in stream.read().decode().splitlines()), key=lambda r: r[1])
     assert len(rows) == len(set(r[1] for r in rows)) == 647
-    wanted = {r[1]: (i, r[0], norm(r[3])) for i, r in enumerate(rows) if i in (0, 533)}
+    wanted = {r[1]: (i, r[0], norm(r[3])) for i, r in enumerate(rows) if i < 13 or i == 533}
     with urllib.request.urlopen(ROOT + 'audio/test.tar.gz') as stream, tarfile.open(fileobj=stream, mode='r|gz') as tar:
         for member in tar:
             name = Path(member.name).name
@@ -58,7 +58,7 @@ with open(f'results/{build}.jsonl', 'w', encoding='utf8') as output:
             print(name, group, flush=True)
         x = np.load(f'{i}.npy')
         enc = ct.StorageView.from_array(x)
-        for beam in (1, 2, 5):
+        for beam in ((1, 2, 5) if i == 533 else (1, 5)):
             ids = model.generate(enc, [prompt], beam_size=beam)[0].sequences_ids[0]
             hyp = norm(processor.decode(ids, skip_special_tokens=True).strip())
             z = jiwer.process_words(ref, hyp)
