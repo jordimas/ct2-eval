@@ -1,7 +1,7 @@
-name: Whisper INT8 accuracy
+name: EPYC 7763 Whisper medium INT8
 on:
   push:
-    branches: [eval/accuracy-50797018225]
+    branches: [eval/epyc-51038758723]
 permissions:
   contents: read
 jobs:
@@ -10,8 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-2022, windows-2025]
+        shard: [0, 1, 2]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 85
+    timeout-minutes: 240
     defaults:
       run:
         shell: bash
@@ -20,39 +21,46 @@ jobs:
       UV_PYTHON: '3.12'
       PYTHONUTF8: '1'
       CT2_VERBOSE: '1'
+      CT2_USE_MKL: '0'
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
-      - if: runner.os == 'Windows'
-        run: choco install make -y --no-progress
-      - name: Convert one shared model
+      - name: Identify processor
+        id: cpu
         run: |
-          make install-ct2 CT2_VERSION=4.9.4
-          make ct2-models MODELS=medium
-          grep -m1 'model name' /proc/cpuinfo || echo "$PROCESSOR_IDENTIFIER"
-          sha256sum models/ct2-medium/model.bin
-      - name: Download CI wheels
+          if [[ $RUNNER_OS == Windows ]]; then
+            cpu=$(powershell.exe -NoProfile -Command '(Get-CimInstance Win32_Processor).Name' | tr -d '\r' | head -1)
+          else
+            cpu=$(grep -m1 'model name' /proc/cpuinfo)
+          fi
+          echo "$cpu"
+          if [[ $cpu == *'EPYC 7763'* ]]; then echo 'match=yes' >> "$GITHUB_OUTPUT"; fi
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        if: steps.cpu.outputs.match == 'yes'
+      - name: Prepare shared inputs and wheels
+        if: steps.cpu.outputs.match == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for run in 50472917455 50797018225 50662726050; do
+          mkdir results
+          for run in 50472917455 51038758723; do
             gh run download "$run" -R OpenNMT/CTranslate2 -n "python-wheels-${RUNNER_OS}-auto64" -D "$run"
-            sha256sum "$run"/*-cp312-cp312-*.whl
+            sha256sum "$run"/*-cp312-cp312-*.whl >> results/hashes
           done
-      - name: Compare PyPI and all three CI builds on the same CPU
+          uv run --with ctranslate2==4.9.4 --with 'setuptools<81' epyc.py prepare
+          sha256sum model/model.bin >> results/hashes
+      - name: Score control and paired shards
+        if: steps.cpu.outputs.match == 'yes'
         run: |
-          for run in 4.9.4 50797018225 50472917455 50662726050; do
-            if [[ $run == 4.9.4 ]]; then
-              package=ctranslate2==4.9.4
-            else
-              wheels=("$run"/*-cp312-cp312-*.whl)
-              package=${wheels[0]}
-            fi
-            uv run --with "$package" --with 'setuptools<81' bench.py --device cpu --backends "ct2@build-$run" --compute int8 --models medium --beams 1,5 --seconds 120 --runs 1
+          builds='50472917455 51038758723'
+          if [[ $SHARD == 1 ]]; then builds='51038758723 50472917455'; fi
+          for run in pypi $builds; do
+            package=ctranslate2==4.9.4
+            if [[ $run != pypi ]]; then wheels=("$run"/*-cp312-cp312-*.whl); package=${wheels[0]}; fi
+            uv run --with "$package" --with 'setuptools<81' epyc.py "$run" 2>&1 | tee "results/$run.log"
           done
-          test "$(find results -name '*.txt' | wc -l)" -eq 8
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && steps.cpu.outputs.match == 'yes'
         with:
-          name: whisper-accuracy-${{ matrix.os }}
+          name: epyc-${{ matrix.os }}-${{ matrix.shard }}
           path: competitors/whisper/results/
