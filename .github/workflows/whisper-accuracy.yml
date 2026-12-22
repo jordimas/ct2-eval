@@ -9,8 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-2022, windows-2025]
-        shard: [0, 1, 2]
+        include:
+          - {os: ubuntu-22.04, shard: 1, attempt: 0}
+          - {os: ubuntu-22.04, shard: 2, attempt: 1}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     defaults:
@@ -62,5 +63,5 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always() && steps.cpu.outputs.match == 'yes'
         with:
-          name: epyc-${{ matrix.os }}-${{ matrix.shard }}
+          name: epyc-${{ matrix.os }}-${{ matrix.shard }}-${{ matrix.attempt }}
           path: competitors/whisper/results/
