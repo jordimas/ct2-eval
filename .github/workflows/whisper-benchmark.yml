@@ -4,10 +4,11 @@ name: whisper-benchmark
 # Results: job summary + results artifact.
 on:
   push:
-    branches: [eval/whisper-51038758723]
+    branches: [eval/whisper-dnnl-51038758723]
 
 env:
   UV_PYTHON: "3.12"
+  CT2_USE_MKL: "0"
   CT2_VERBOSE: "1"
   CT2_NEW_REPO: OpenNMT/CTranslate2
   CT2_NEW_RUN: "51038758723"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
@@ -19,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-2025, windows-11-arm, macos-15]
+        os: [ubuntu-22.04, windows-2022, windows-2025]
     permissions:
       contents: read
     env:
