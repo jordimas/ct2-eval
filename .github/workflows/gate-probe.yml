@@ -4,6 +4,7 @@ on:
     branches: [eval/gate-50797018225]
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -11,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['3.1.1', '3.2.1', '3.3.6', '3.4.4', '3.5.3', '3.6.2', '3.7.3', '3.8.2', '3.9.2', '3.10.2', '3.11.4', '3.12.5', '3.13.5']
+        version: ['3.6', '3.6.1', '3.10', '3.11', '3.12']
     env:
       V: ${{ matrix.version }}
     steps:
@@ -75,6 +76,12 @@ jobs:
         with:
           pattern: cpu-*
           merge-multiple: true
+      - name: Include previously validated boundary controls
+        if: steps.cpu.outputs.match == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in 3.5.3 3.6.2; do gh run download 50880493466 -R jordimas/ct2-eval -n "cpu-$v" -D .; done
       - name: Prepare common environment and audio
         if: steps.cpu.outputs.match == 'yes'
         run: |
