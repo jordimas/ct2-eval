@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['3.6', '3.6.1', '3.10', '3.11', '3.12']
+        version: ['3.6-pc', '3.6-rc']
     env:
       V: ${{ matrix.version }}
     steps:
@@ -81,7 +81,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for v in 3.5.3 3.6.2; do gh run download 50880493466 -R jordimas/ct2-eval -n "cpu-$v" -D .; done
+          gh run download 50880493466 -R jordimas/ct2-eval -n cpu-3.5.3 -D .
+          gh run download 50987394703 -R jordimas/ct2-eval -n cpu-3.6 -D .
       - name: Prepare common environment and audio
         if: steps.cpu.outputs.match == 'yes'
         run: |
@@ -100,8 +101,7 @@ jobs:
           for i in 1 2 3; do
             n=20
             if [[ $i == 1 ]]; then n=73; fi
-            for a in *.tgz; do
-              v=${a%.tgz}
+            for v in 3.5.3 3.6-pc 3.6-rc 3.6; do
               export PYTHONPATH="$PWD/$v/site" LD_LIBRARY_PATH="$PWD/$v/lib:$original_libs"
               ldd "$v"/site/ctranslate2/_ext*.so | grep libctranslate2
               python gate_probe.py "$v-$i" "$n"

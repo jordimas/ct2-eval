@@ -20,7 +20,7 @@ if sys.argv[1]=='prepare':
 import ctranslate2, jiwer
 from faster_whisper import WhisperModel
 print(ctranslate2.__file__)
-label=sys.argv[1].split('-')[0]
+label=sys.argv[1].rsplit('-',1)[0]
 if label!='pypi':
     assert Path(ctranslate2.__file__).resolve().is_relative_to(Path(label,'site').resolve())
 rows=json.loads(Path('samples.json').read_text())[:int(sys.argv[2])]
