@@ -166,6 +166,9 @@ def transcription(p, m, device, dtype):
 
 def ct2(name, device, threads, compute):
     import ctranslate2, transformers as T
+    from importlib.metadata import distribution
+    dist = distribution("ctranslate2")
+    print("CTranslate2", dist.version, ctranslate2.__file__, dist.read_text("direct_url.json"), flush=True)
     p = T.WhisperProcessor.from_pretrained(f"openai/whisper-{name}")
     m = ctranslate2.models.Whisper(str(HERE / f"models/ct2-{name}"), device=device, intra_threads=threads,
                                   compute_type={"fp32": "float32", "fp16": "float16", "int8": "int8"}[compute])

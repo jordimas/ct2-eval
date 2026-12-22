@@ -1,15 +1,16 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.9.4 (PyPI) and the CI-built wheel of OpenNMT/CTranslate2 PR 2256 (run 50797018225) against whisper.cpp and sherpa-onnx (WER, time, RTF).
+# Compares CTranslate2 4.9.4 (PyPI) and the CI-built wheel of OpenNMT/CTranslate2 PR 2256 (run 51038758723) (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   push:
-    branches: [eval/whisper-50797018225]
+    branches: [eval/whisper-51038758723]
 
 env:
-  CT2_VERSIONS: "4.9.4"
+  UV_PYTHON: "3.12"
+  CT2_VERBOSE: "1"
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "50797018225"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
+  CT2_NEW_RUN: "51038758723"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
 
 jobs:
   whisper-benchmark:
@@ -26,7 +27,6 @@ jobs:
       SECONDS_OF_AUDIO: "120"
       RUNS: "3"
       BEAMS: "1,5"
-      DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps (mps is skipped if the VM exposes no GPU)
       PYTHONUTF8: "1"  # Windows defaults to cp1252 and fails on non-ASCII output (e.g. Turkish dotless i)
     defaults:
       run:
@@ -35,75 +35,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Pin Python 3.14 (macOS picks 3.15, which CTranslate2 4.9.4 has no wheel for)
-        if: runner.os == 'macOS'
-        run: echo "UV_PYTHON=3.14" >> "$GITHUB_ENV"
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-
-      # whisper.cpp is built with -march=native (GGML_NATIVE), so the key includes the CPU model:
-      # a cached binary is never restored onto a different CPU.
-      - name: Cache key
-        id: cpu
-        run: |
-          cpu=$(grep -m1 -E 'model name|Model|CPU part' /proc/cpuinfo 2>/dev/null || echo "$PROCESSOR_IDENTIFIER $(sysctl -n machdep.cpu.brand_string 2>/dev/null)")
-          echo "id=$(echo "$cpu" | cksum | cut -d' ' -f1)-$(uname -m)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache whisper.cpp build
-        id: cache
-        if: matrix.os != 'windows-11-arm'  # MSVC ARM64 builds lack ggml's ARM kernels (RTF 27 on medium): whisper.cpp is not run there
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: competitors/whisper/whisper.cpp
-          key: whisper-cpp-${{ hashFiles('competitors/whisper/Makefile') }}-${{ matrix.os }}-${{ steps.cpu.outputs.id }}
 
       - name: Install make (Windows)
         if: runner.os == 'Windows'
         run: choco install make -y --no-progress
 
-      - name: Build whisper.cpp
-        if: matrix.os != 'windows-11-arm' && steps.cache.outputs.cache-hit != 'true'
-        run: |
-          # ARM Linux: gcc 11 miscompiles ggml's q8_0 i8mm kernels; the Makefile uses gcc-12 when present
-          if [ "$(uname -s)-$(uname -m)" = Linux-aarch64 ]; then sudo apt-get update -qq && sudo apt-get install -y -qq gcc-12 g++-12; fi
-          make build-whisper-cpp BACKEND=cpu
-
-      - name: Show whisper.cpp build optimisation
-        if: matrix.os != 'windows-11-arm'
-        run: |
-          grep -E 'GGML_NATIVE|CMAKE_BUILD_TYPE|GGML_CPU_ARM_ARCH' whisper.cpp/build/CMakeCache.txt || true
-          grep -m1 -E '^flags|^Features' /proc/cpuinfo | cut -c1-400 || true
-          find whisper.cpp/build/bin -name 'whisper-cli*' | head -1
-
-      - name: Fetch whisper.cpp models
-        if: matrix.os != 'windows-11-arm'
-        run: make whisper-cpp-models MODELS="${MODELS//,/ }"
-
-      - name: Fetch sherpa-onnx models
-        run: make sherpa-models MODELS="${MODELS//,/ }"
-
-      # Models are converted once; any of the tested versions can read them.
       - name: Install CTranslate2 and convert models
         run: |
           make install-ct2 CT2_VERSION=4.9.4
           make ct2-models MODELS="${MODELS//,/ }"
 
-      # One ephemeral environment per version (setuptools: ctranslate2 4.3.x imports pkg_resources). whisper.cpp runs in the first pass and is
-      # skipped afterwards (bench.py resumes from results/).
-      - name: Run benchmark
-        env:
-          ENGINES: ${{ matrix.os == 'windows-11-arm' && 'sherpa' || 'cpp,sherpa' }}
-        run: |
-          for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "$ENGINES,ct2@$v" \
-              --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
-          done
-
-      # Extra engine: the CTranslate2 wheel built by another CI run, compared next to the PyPI release above.
-      # Platforms the run has no wheel for skip it.
       - name: Download CI CTranslate2 wheel
         id: newwheel
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -115,33 +59,34 @@ jobs:
             macos*) pat="macOS-arm64" ;;  # macos-15 is Apple Silicon
           esac
           art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1 || true)
-          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 0; fi
+          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 1; fi
           echo "using artifact $art"
           gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D new-wheels
-          py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
-          echo "wheel=$(ls new-wheels/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
+          wheels=(new-wheels/*-cp312-cp312-*.whl)
+          test -f "${wheels[0]}"
+          echo "wheel=${wheels[0]}" >> "$GITHUB_OUTPUT"
 
-      - name: Run benchmark (CI CTranslate2 build)
-        if: steps.newwheel.outputs.wheel != ''
-        continue-on-error: true
+      - name: Alternate PyPI and PR in fresh processes
         env:
           WHEEL: ${{ steps.newwheel.outputs.wheel }}
         run: |
-          uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; print('CI build:', ctranslate2.__version__, ctranslate2.__file__)"
-          uv run --with "$WHEEL" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@ci-$CT2_NEW_RUN" \
-            --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
-
-      - name: Summary
-        if: always()
-        run: |
-          echo "### Runner: ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
-          uv run python -I summary.py results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
-
+          mkdir trials
+          for ((i=1; i<=RUNS; i++)); do
+            for build in 4.9.4 ci-$CT2_NEW_RUN; do
+              package=ctranslate2==4.9.4
+              if [[ $build == ci-* ]]; then package=$WHEEL; fi
+              echo "Trial $i $build $package" | tee -a bench.log
+              uv run --with "$package" --with 'setuptools<81' bench.py --device cpu --backends "ct2@$build" \
+                --models "$MODELS" --beams "$BEAMS" --threads 2 --seconds "$SECONDS_OF_AUDIO" --runs 1 2>&1 | tee -a bench.log
+            done
+            uv run python -I summary.py results/results.json >> "$GITHUB_STEP_SUMMARY"
+            mv results "trials/$i"
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: whisper-benchmark-report-${{ matrix.os }}
           path: |
-            competitors/whisper/results/results.html
-            competitors/whisper/results/results.json
+            competitors/whisper/trials/
+            competitors/whisper/results/
             competitors/whisper/bench.log
