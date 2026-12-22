@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['3.6-pc', '3.6-rc']
+        version: ['2b0c176889add633f77355792b05faa82a77cf09', 'f7885a61d175340be05bbd7749285879b2163b5c', 'ffd4d43a1ac99f0de5ecbecc101d3978f3d13b2a', 'fc7610600ae8b980f5bb9e4bbede3439b926afb2']
     env:
       V: ${{ matrix.version }}
     steps:
@@ -28,7 +28,9 @@ jobs:
           export PATH="/opt/python/cp312-cp312/bin:$PATH"
           python -m pip install cmake==3.24.*
           bash python/tools/install_mkl.sh 2025.3
+          sed -i 's|archive/refs/tags/v|archive/|' python/tools/build_onednn.sh
           bash python/tools/build_onednn.sh "$V" uxlfoundation/oneDNN /usr/local
+          V=${V:0:9}
           grep 'DNNL_VERSION_' /usr/local/include/oneapi/dnnl/dnnl_version.h
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-msse4.1 -DBUILD_CLI=OFF -DWITH_MKL=ON -DWITH_DNNL=ON -DOPENMP_RUNTIME=COMP
           cmake --build build --target install -j 4
@@ -101,10 +103,17 @@ jobs:
           for i in 1 2 3; do
             n=20
             if [[ $i == 1 ]]; then n=73; fi
-            for v in 3.5.3 3.6-pc 3.6-rc 3.6; do
+            for v in 3.5.3 2b0c17688 f7885a61d ffd4d43a1 fc7610600 3.6; do
               export PYTHONPATH="$PWD/$v/site" LD_LIBRARY_PATH="$PWD/$v/lib:$original_libs"
               ldd "$v"/site/ctranslate2/_ext*.so | grep libctranslate2
-              python gate_probe.py "$v-$i" "$n"
+              if [[ $i == 1 ]]; then
+                ONEDNN_VERBOSE=1 python gate_probe.py "$v-$i" "$n" > "$v.log" || { tail -30 "$v.log"; exit 1; }
+                grep ',convolution,' "$v.log" | head -2 > "results/$v.conv" || true
+                cat "results/$v.conv"
+                tail -2 "$v.log"
+              else
+                python gate_probe.py "$v-$i" "$n"
+              fi
             done
           done
       - uses: actions/upload-artifact@v6
