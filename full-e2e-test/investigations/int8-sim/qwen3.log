@@ -1,0 +1,10 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights:   0%|          | 1/310 [00:00<01:56,  2.65it/s]Loading weights:  19%|█▊        | 58/310 [00:00<00:01, 152.67it/s]Loading weights:  28%|██▊       | 88/310 [00:00<00:01, 137.77it/s]Loading weights:  35%|███▌      | 110/310 [00:00<00:01, 117.64it/s]Loading weights:  41%|████      | 127/310 [00:01<00:01, 103.89it/s]Loading weights:  45%|████▌     | 141/310 [00:01<00:02, 81.12it/s] Loading weights:  58%|█████▊    | 181/310 [00:01<00:00, 131.52it/s]Loading weights:  76%|███████▌  | 236/310 [00:01<00:00, 208.39it/s]Loading weights:  92%|█████████▏| 286/310 [00:01<00:00, 266.75it/s]Loading weights: 100%|██████████| 310/310 [00:01<00:00, 168.06it/s]
+MODEL Qwen/Qwen3-0.6B-Base tied=True lm_head_in max|x|=107.5 median=1.844 ratio=58
+RES float32 1.7897
+RES only qkv 1.7793
+RES only attn o 1.7984
+RES only mlp gate/up 1.8419
+RES only mlp down 1.7983
+RES only lm_head 1.7921
+RES all 1.8537
+RES all except lm_head 1.8457

@@ -1,0 +1,1146 @@
+[
+ {
+  "model": "facebook/mms-1b",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/mms-1b-all",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/mms-1b-fl102",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/mms-1b-l1107",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/mms-300m",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/s2t-wav2vec2-large-en-ar",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/s2t-wav2vec2-large-en-ca",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/s2t-wav2vec2-large-en-de",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/s2t-wav2vec2-large-en-tr",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/w2v-bert-2.0",
+  "model_type": "wav2vec2-bert",
+  "architecture": "Wav2Vec2BertModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only"
+ },
+ {
+  "model": "facebook/wav2vec2-base",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-100h",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias",
+  "hf_wer": 9.130434782608695,
+  "conversion": "FAILS: AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-base-100k-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-cs",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-de",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-en",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias",
+  "hf_wer": 43.56521739130435,
+  "conversion": "FAILS: AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-es",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-et",
+  "predicted": "unknown: 404 Client Error. (Request ID: Root=1-6b1d19fc-419731e42d4fd"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-fi",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-fr",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-hr",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-hu",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-it",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-lt",
+  "predicted": "unknown: 404 Client Error. (Request ID: Root=1-6b1d19fe-6b738d620d5de"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-nl",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-pl",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-ro",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-sk",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-10k-voxpopuli-ft-sl",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias"
+ },
+ {
+  "model": "facebook/wav2vec2-base-960h",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias",
+  "hf_wer": 5.304347826086957,
+  "conversion": "FAILS: AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-base-bg-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-cs-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-da-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-de-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-el-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-en-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-es-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-es-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-et-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-fi-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-fr-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-fr-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-hr-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-hu-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-it-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-it-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-lt-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-lv-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-mt-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-nl-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-nl-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-pl-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-pt-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-ro-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-sk-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-sl-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-sv-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-base-sv-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rel-pos-large",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no (predicted): Conformer architecture, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rel-pos-large-100h-ft",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "no (predicted): Conformer architecture, no converter",
+  "hf_wer": 4.260869565217392,
+  "conversion": "FAILS: ValueError: No conversion is registered for the model configuration Wav2Vec2ConformerConfig (supported configurations are: BartConfig, BertC",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rel-pos-large-960h-ft",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "no (predicted): Conformer architecture, no converter",
+  "hf_wer": 2.9565217391304346,
+  "conversion": "FAILS: ValueError: No conversion is registered for the model configuration Wav2Vec2ConformerConfig (supported configurations are: BartConfig, BertC",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rope-large",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no (predicted): Conformer architecture, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rope-large-100h-ft",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "no (predicted): Conformer architecture, no converter",
+  "hf_wer": 4.3478260869565215,
+  "conversion": "FAILS: ValueError: No conversion is registered for the model configuration Wav2Vec2ConformerConfig (supported configurations are: BartConfig, BertC",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-conformer-rope-large-960h-ft",
+  "model_type": "wav2vec2-conformer",
+  "architecture": "Wav2Vec2ConformerForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "no (predicted): Conformer architecture, no converter",
+  "hf_wer": 2.9565217391304346,
+  "conversion": "FAILS: ValueError: No conversion is registered for the model configuration Wav2Vec2ConformerConfig (supported configurations are: BartConfig, BertC",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-100k-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-10k-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-960h",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "group",
+  "do_stable_layer_norm": false,
+  "conv_bias": false,
+  "has_vocab": true,
+  "predicted": "no (predicted): group-norm front-end, post-norm encoder, no conv bias",
+  "hf_wer": 3.826086956521739,
+  "conversion": "FAILS: AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'",
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large-960h-lv60",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)",
+  "hf_wer": 3.304347826086956,
+  "conversion": "ok",
+  "ct2_cpu_float32_wer": 3.304347826086956,
+  "ct2_cuda_float16_wer": 3.304347826086956,
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large-960h-lv60-self",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)",
+  "hf_wer": 3.304347826086956,
+  "conversion": "ok",
+  "ct2_cpu_float32_wer": 3.304347826086956,
+  "ct2_cuda_float16_wer": 3.304347826086956,
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large-baltic-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-el-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-es-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-fr-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-fr-voxpopuli-v2",
+  "predicted": "unknown: 404 Client Error. (Request ID: Root=1-6b1d1a15-0a4ce6fd18262"
+ },
+ {
+  "model": "facebook/wav2vec2-large-it-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-it-voxpopuli-v2",
+  "predicted": "unknown: 404 Client Error. (Request ID: Root=1-6b1d1a16-7f59f8ce1a7c6"
+ },
+ {
+  "model": "facebook/wav2vec2-large-lv60",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-mt-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-nl-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-north_germanic-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-pt-voxpopuli-v2",
+  "predicted": "unknown: 404 Client Error. (Request ID: Root=1-6b1d1a18-246f7172324e8"
+ },
+ {
+  "model": "facebook/wav2vec2-large-robust",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-robust-ft-libri-960h",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)",
+  "hf_wer": 4.173913043478262,
+  "conversion": "ok",
+  "ct2_cpu_float32_wer": 4.173913043478262,
+  "ct2_cuda_float16_wer": 4.3478260869565215,
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large-robust-ft-swbd-300h",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)",
+  "hf_wer": 7.478260869565218,
+  "conversion": "ok",
+  "ct2_cpu_float32_wer": 7.478260869565218,
+  "ct2_cuda_float16_wer": 7.478260869565218,
+  "clips": 73
+ },
+ {
+  "model": "facebook/wav2vec2-large-romance-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-slavic-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-sv-voxpopuli",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-uralic-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-west_germanic-voxpopuli-v2",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-dutch",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-french",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-german",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-italian",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-polish",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-portuguese",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-large-xlsr-53-spanish",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-1b",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-1b-21-to-en",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-1b-en-to-15",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-2b",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-2b-21-to-en",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-2b-22-to-16",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-2b-en-to-15",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-300m",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForPreTraining",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": false,
+  "predicted": "no: pre-trained only (no CTC head / vocabulary)"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-300m-21-to-en",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xls-r-300m-en-to-15",
+  "model_type": "speech-encoder-decoder",
+  "architecture": "SpeechEncoderDecoderModel",
+  "feat_extract_norm": null,
+  "do_stable_layer_norm": null,
+  "conv_bias": null,
+  "has_vocab": true,
+  "predicted": "no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter"
+ },
+ {
+  "model": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-xlsr-53-phon-cv-babel-ft",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ },
+ {
+  "model": "facebook/wav2vec2-xlsr-53-phon-cv-ft",
+  "model_type": "wav2vec2",
+  "architecture": "Wav2Vec2ForCTC",
+  "feat_extract_norm": "layer",
+  "do_stable_layer_norm": true,
+  "conv_bias": true,
+  "has_vocab": true,
+  "predicted": "yes (predicted)"
+ }
+]

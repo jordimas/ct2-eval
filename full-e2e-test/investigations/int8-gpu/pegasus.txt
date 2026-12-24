@@ -1,0 +1,26 @@
+pegasus (rougeL), n=30
+(null): No such file or directory
+Loading weights:   0%|          | 0/680 [00:00<?, ?it/s]Loading weights: 100%|██████████| 680/680 [00:00<00:00, 53901.17it/s]
+[transformers] [1mPegasusForConditionalGeneration LOAD REPORT[0m from: google/pegasus-xsum
+Key                                  | Status  | 
+-------------------------------------+---------+-
+model.encoder.embed_positions.weight | MISSING | 
+model.decoder.embed_positions.weight | MISSING | 
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+(null): No such file or directory
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=64) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=64) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=64) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=64) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+weights  device compute       score
+HF       cpu    float32       12.352  (reference)
+float32  cpu    float32       14.456
+float32  cuda   float32       ERROR CUDA failed with error no ROCm-capable device is detected
+float32  cuda   float16       ERROR CUDA failed with error no ROCm-capable device is detected
+float32  cuda   int8_float16  ERROR CUDA failed with error no ROCm-capable device is detected
+int8     cpu    int8          13.379
+int8     cpu    float32       13.744
+int8     cuda   float16       ERROR CUDA failed with error no ROCm-capable device is detected
+int8     cuda   int8_float16  ERROR CUDA failed with error no ROCm-capable device is detected

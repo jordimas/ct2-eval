@@ -1,0 +1,330 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Wav2Vec2 conversion: findings</title>
+<style>
+body { font-family: sans-serif; max-width: 62em; margin: 2em auto; line-height: 1.45; }
+table { border-collapse: collapse; margin: 0.8em 0; }
+td, th { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; }
+tr.fail td { background: #ffd6d6; }
+tr.warn td { background: #fff0c2; }
+code, pre { background: #f2f2f2; }
+</style>
+</head>
+<body>
+<h1>Wav2Vec2 conversion: findings</h1>
+
+<h2>The kinds of Wav2Vec2 models, and how they differ</h2>
+<p>"Wav2Vec2" on the Hugging Face Hub is not one architecture. The checkpoints differ in how they were trained and,
+more importantly for conversion, in three configuration flags that change the network layout.</p>
+
+<h3>By training stage</h3>
+<ul>
+<li><b>Pre-trained only</b> (e.g. <code>wav2vec2-base</code>, <code>wav2vec2-large-lv60</code>,
+<code>wav2vec2-large-xlsr-53</code>): trained on unlabeled audio. They have no output vocabulary and no CTC head, so
+they cannot transcribe; they are meant to be fine-tuned.</li>
+<li><b>Fine-tuned for speech recognition (CTC)</b> (e.g. <code>-960h</code>, <code>-960h-lv60-self</code>): the same network plus a
+linear output layer (<code>lm_head</code>) over a character vocabulary. These are the ones the converter is meant for.</li>
+</ul>
+
+<h3>By architecture (the part that matters here)</h3>
+<table>
+<tr><th></th><th>group-norm family (the "base" layout)</th><th>layer-norm family (lv60 / robust / xlsr)</th></tr>
+<tr><td>examples</td><td>wav2vec2-base, wav2vec2-base-960h, wav2vec2-large-960h</td>
+<td>wav2vec2-large-960h-lv60, -lv60-self, large-robust-ft-swbd-300h, large-xlsr-53</td></tr>
+<tr><td>names used by the original authors (fairseq README)</td>
+<td>"Wav2Vec 2.0 <b>Base</b>" and "Wav2Vec 2.0 <b>Large</b>" (both pre-trained on LibriSpeech)</td>
+<td>"Wav2Vec 2.0 Large <b>(LV-60)</b>" (pre-trained on Libri-Light, 60,000 hours), also "+ Self Training"; XLSR-53 is the multilingual model</td></tr>
+<tr><td><code>feat_extract_norm</code> (fairseq: <code>extractor_mode</code>): normalisation in the 7-layer convolutional front-end</td>
+<td><b>group</b> (fairseq <code>"default"</code>: "a single group norm ... in the first conv block"); layers 2 to 7 have no norm</td>
+<td><b>layer</b> (fairseq <code>"layer_norm"</code>: "layer norms in every block")</td></tr>
+<tr><td><code>conv_bias</code> (same name in fairseq, default False): bias in the convolutions</td><td>False</td><td>True</td></tr>
+<tr><td><code>do_stable_layer_norm</code> (fairseq: <code>layer_norm_first</code>, "apply layernorm first in the transformer"): transformer layout</td>
+<td>False: post-norm (layer norm after each block, as in the original transformer); fairseq default</td>
+<td>True: pre-norm ("stable" is Hugging Face's term), with one final layer norm</td></tr>
+<tr><td>size (approximate)</td><td>base 12 layers / 768 wide (about 95M parameters); "large-960h" 24 layers / 1024 wide</td>
+<td>24 layers / 1024 wide (about 317M parameters)</td></tr>
+<tr><td><b>Supported by CTranslate2 4.9.2 (latest release)</b></td>
+<td><b>No.</b> Conversion fails with the <code>AttributeError</code> (group-norm front-end). The other two settings of this family (no convolution bias, post-norm encoder) are also unsupported; the post-norm one is silently wrong (section 4).</td>
+<td><b>Yes.</b> <code>lv60-self</code>, <code>lv60</code> and <code>robust-ft-swbd-300h</code> convert. Inference was checked for <code>lv60-self</code> only: it matches Hugging Face (WER 3.30 on 100 clips in float16 and int8_float16 on the ROCm GPU). <code>xlsr-53</code> cannot be converted because the checkpoint has no vocabulary, so it is pre-training only.</td></tr>
+</table>
+<p><b>Terminology.</b> The authors use model sizes ("Base", "Large"), a training-data tag ("LV-60") and the options
+<code>extractor_mode</code>, <code>layer_norm_first</code> and <code>conv_bias</code>. They do not use "group-norm family" or
+"layer-norm family"; those are my labels for the two groups the options fall into. "Stable layer norm" is a Hugging Face name.
+Source: <code>fairseq/models/wav2vec/wav2vec2.py</code> and <code>examples/wav2vec/README.md</code>; which options each released
+checkpoint uses comes from the Hugging Face configs (table 1), not from the fairseq checkpoint files.</p>
+<p><b>Note on naming:</b> the dividing line is the configuration, not the model size. <code>wav2vec2-large-960h</code> is a large model but belongs to the group-norm family, while <code>wav2vec2-large-960h-lv60</code> is in the layer-norm family.</p>
+<p>I checked these flags directly in the checkpoint configs (see table 1). The three flags change together in every
+real checkpoint I looked at, but they are independent settings in the configuration class, and CTranslate2's support
+depends on each of them separately (section 4).</p>
+
+<h3>Related models that are different architectures</h3>
+<p>Not tested here, and loaded by different classes: Wav2Vec2-Conformer (conformer blocks), Wav2Vec2-BERT / w2v-BERT 2.0
+(convolutional adaptor; CTranslate2 has a separate loader for it), HuBERT, WavLM and Data2Vec-Audio.</p>
+
+<h2>Summary</h2>
+<p><code>ct2-transformers-converter</code> fails on <code>facebook/wav2vec2-base-960h</code> (and every other group-norm
+Wav2Vec2 checkpoint) with
+<code>AttributeError: 'Wav2Vec2NoLayerNormConvLayer' object has no attribute 'layer_norm'</code>.</p>
+<ul>
+<li><b>The group-norm variant (wav2vec2-base, -base-960h and also -large-960h) was never supported.</b> It is not a transformers change (same error with transformers 4.38.2,
+4.57.6 and 5.27.1) and not a regression of a working feature.</li>
+<li><b>Before CTranslate2 4.4.0</b> the converter finished without error, but it only converted the transformer layers and the
+group-norm layout (with its post-norm encoder) gives <b>wrong output</b> (section 5). So "it converted" was never "it worked".</li>
+<li><b>Since 4.4.0</b> (commit 8ba828c0 by homink, #1758) the converter also converts the convolutional front-end, which it models as "convolution + LayerNorm"
+for every layer. The group-norm variant now fails loudly, with a confusing error message.</li>
+<li><b>Each of the three flags is unsupported on its own</b>, and one of them (post-norm encoder) converts silently and gives
+wrong output even on 4.9.2 (section 4).</li>
+</ul>
+
+<h2>1. Which checkpoints fail (CTranslate2 4.9.2, transformers 5.27.1)</h2>
+<table>
+<tr><th>checkpoint</th><th>feat_extract_norm</th><th>do_stable_layer_norm</th><th>conv_bias</th><th>conversion</th></tr>
+<tr class="fail"><td>facebook/wav2vec2-base</td><td>group</td><td>False</td><td>False</td><td>AttributeError (layer_norm)</td></tr>
+<tr class="fail"><td>facebook/wav2vec2-base-960h</td><td>group</td><td>False</td><td>False</td><td>AttributeError (layer_norm)</td></tr>
+<tr class="fail"><td>facebook/wav2vec2-large-960h</td><td>group</td><td>False</td><td>False</td><td>AttributeError (layer_norm)</td></tr>
+<tr><td>facebook/wav2vec2-large-960h-lv60</td><td>layer</td><td>True</td><td>True</td><td>OK</td></tr>
+<tr><td>facebook/wav2vec2-large-960h-lv60-self</td><td>layer</td><td>True</td><td>True</td><td>OK</td></tr>
+<tr><td>facebook/wav2vec2-large-robust-ft-swbd-300h</td><td>layer</td><td>True</td><td>True</td><td>OK (the checkpoint used in CTranslate2's own test)</td></tr>
+<tr><td>facebook/wav2vec2-large-xlsr-53</td><td>layer</td><td>True</td><td>True</td><td>TypeError: unrelated, the repo is pre-training only and has no vocabulary/tokenizer</td></tr>
+</table>
+
+<h2>2. Which CTranslate2 versions (conversion of base-960h and lv60-self)</h2>
+<p>Old wheels need <code>GLIBC_TUNABLES=glibc.rtld.execstack=2</code> to import on this system. 4.2.0 and 4.3.0 are not on PyPI,
+so 4.2.1 and 4.3.1 were used. Versions 4.6.3 to 4.7.2 could not be tested with transformers 4.38.2 (the converter passes a
+<code>dtype=</code> argument it rejects) and were skipped.</p>
+<table>
+<tr><th>CTranslate2</th><th>transformers</th><th>base-960h</th><th>lv60-self</th></tr>
+<tr class="warn"><td>4.0.0, 4.1.0, 4.2.1, 4.3.1</td><td>4.38.2</td><td>converts without error (but wrong output, section 5)</td><td>OK</td></tr>
+<tr class="fail"><td>4.4.0, 4.5.0, 4.6.0</td><td>4.38.2</td><td>AttributeError (layer_norm)</td><td>OK</td></tr>
+<tr class="fail"><td>4.8.0, 4.8.5, 4.9.0, 4.9.2</td><td>4.57.6</td><td>AttributeError (layer_norm)</td><td>OK</td></tr>
+<tr class="fail"><td>4.9.2</td><td>5.27.1</td><td>AttributeError (layer_norm)</td><td>OK</td></tr>
+</table>
+
+<h2>3. What the code does (read from the git tags)</h2>
+<ul>
+<li><b>v4.2.0:</b> <code>Wav2Vec2Loader</code> builds the spec from the encoder layers only; a code comment says
+"we make Wav2Vec2 encoder layers only". No convolutional feature extractor, feature projection or positional convolution.</li>
+<li><b>v4.4.0</b> (commit <a href="https://github.com/OpenNMT/CTranslate2/commit/8ba828c0cf3d72e93ec675cd2e472b64b8c55b64">8ba828c0</a>, "Wav2Vec2 upgrade with Conv1D options", #1758, by <b>homink</b>, 2024-08-19; after v4.3.1, contained in v4.4.0): adds
+<code>set_feature_extractor</code>, which reads <code>conv_layers[0].layer_norm</code> and
+<code>module_layer.layer_norm</code> for every convolution layer. The same code is in 4.5.0, 4.6.0 and 4.9.2.</li>
+<li><b>Spec (4.9.2):</b> <code>Wav2Vec2LayerNormConvLayer</code> (convolution + LayerNorm) is the only feature-layer type, and
+the encoder layer spec is pre-norm. The loader never reads <code>feat_extract_norm</code>, <code>do_stable_layer_norm</code> or
+<code>conv_bias</code>.</li>
+<li><b>Hugging Face group-norm model (e.g. base-960h):</b> layer 0 is a <code>GroupNormConvLayer</code> (has <code>layer_norm</code>); layers 1 to 6 are
+<code>NoLayerNormConvLayer</code> (no <code>layer_norm</code>). The loader gets through layer 0 and fails on layer 1.</li>
+</ul>
+
+<h2>4. Flag by flag (tiny random models, CTranslate2 4.9.2, CPU, float32)</h2>
+<p>Small random Wav2Vec2 models (2 layers, 128 wide) covering all 8 combinations of the three flags, compared with Hugging Face
+logits on random audio.</p>
+<table>
+<tr><th>feat_extract_norm</th><th>do_stable_layer_norm</th><th>conv_bias</th><th>result</th></tr>
+<tr><td>layer</td><td>True</td><td>True</td><td>converts, matches Hugging Face (max logit diff 0.0000)</td></tr>
+<tr class="fail"><td>layer</td><td>True</td><td>False</td><td>conversion fails: "Some required model attributes are not set" (the convolution bias)</td></tr>
+<tr class="warn"><td>layer</td><td>False</td><td>True</td><td><b>converts without error, wrong output</b> (max logit diff 0.47)</td></tr>
+<tr class="fail"><td>layer</td><td>False</td><td>False</td><td>conversion fails (missing convolution bias)</td></tr>
+<tr class="fail"><td>group</td><td>any</td><td>any</td><td>conversion fails with the AttributeError (all 4 combinations)</td></tr>
+</table>
+<p>So each flag is a separate gap: group norm (fails), convolution without bias (fails), and the post-norm encoder
+(<b>silently wrong</b>). Only the lv60/robust/xlsr layout is supported. This answers which flag matters: all three do.</p>
+
+<h2>5. What the old versions actually produced (CTranslate2 4.3.1)</h2>
+<p>The 4.3.1 model takes the output of the front-end as input and returns the encoder hidden states, so the caller must run the
+convolutional front-end, feature projection and positional convolution elsewhere. I fed it the Hugging Face hidden states (after
+the positional convolution) for a 10 s English clip and compared with the Hugging Face <code>last_hidden_state</code> (CPU, float32):</p>
+<table>
+<tr><th>checkpoint</th><th>input tried</th><th>max abs hidden diff</th></tr>
+<tr><td>large-960h-lv60-self</td><td>after projection / after + positional convolution</td><td>5.936 / <b>0.002</b> (correct input found)</td></tr>
+<tr class="warn"><td>base-960h</td><td>after projection / after + positional convolution / after + positional convolution + layer norm</td><td>5.937 / 5.864 / 5.845 (none match)</td></tr>
+</table>
+<p>The old converter produced a correct encoder for lv60-self, and a silently incorrect one for base-960h (post-norm layout
+unsupported), whichever stage I fed it.</p>
+
+<h2>6. Forcing the conversion through on 4.9.2</h2>
+<p>I patched the loader so base-960h converts (GroupNorm affine in layer 0, identity LayerNorm elsewhere, missing bias skipped) and
+compared with Hugging Face on 3 LibriSpeech clips (CPU, float32):</p>
+<table>
+<tr><th>clip</th><th>Hugging Face</th><th>CTranslate2 (forced)</th><th>max logit diff</th><th>argmax agreement</th></tr>
+<tr><td>1</td><td>MISTER QUILTER IS THE APOSTLE OF THE MIDDLE CLASSES...</td><td>&lt;s&gt;&lt;unk&gt;&lt;s&gt;&lt;unk&gt;...</td><td>52.1</td><td>0%</td></tr>
+<tr><td>2</td><td>NOR IS MISTER QUILTER'S MANNER LESS INTERESTING...</td><td>&lt;s&gt;&lt;unk&gt;&lt;s&gt;&lt;unk&gt;...</td><td>46.3</td><td>0%</td></tr>
+<tr><td>3</td><td>HE TELLS US THAT AT THIS FESTIVE SEASON...</td><td>&lt;s&gt;&lt;unk&gt;&lt;s&gt;&lt;unk&gt;...</td><td>52.0</td><td>0%</td></tr>
+</table>
+<p>This shows the loud failure is protecting users from wrong output.</p>
+
+<h2>7. Suggested fixes</h2>
+<ol>
+<li><b>Small:</b> state the limitation plainly: "only Wav2Vec2 checkpoints with a layer-norm front-end, a pre-norm encoder and convolution biases are supported; wav2vec2-base, wav2vec2-base-960h and wav2vec2-large-960h are not". In <code>Wav2Vec2Loader.get_model_spec</code>, raise a clear error when <code>feat_extract_norm != "layer"</code>,
+<code>do_stable_layer_norm</code> is False or <code>conv_bias</code> is False, e.g. "only the lv60/robust/xlsr layout is supported (for example
+wav2vec2-large-960h-lv60-self)". The post-norm check also removes the silent-wrong-output case. Document it.</li>
+<li><b>Large:</b> real support needs a group-norm first layer, layers without a norm, optional convolution bias and a post-norm encoder
+in the spec and in the C++ model.</li>
+</ol>
+
+<h2>8. Effect on the e2e test</h2>
+<p>The suite uses <code>facebook/wav2vec2-large-960h-lv60-self</code> (Hugging Face WER 3.30 on 100 clips; CTranslate2 matches it in
+float16 and int8_float16 on the ROCm GPU).</p>
+
+<h2>9. All Wav2Vec2 checkpoints: support and quality against Hugging Face</h2>
+<p>Scope: the 113 <code>facebook</code> checkpoints whose names contain wav2vec2, xls-r, mms or w2v-bert (excluding the MMS text-to-speech and language-identification models). "Supported" means CTranslate2 4.9.2 converts it and the converted model gives the Hugging Face transcription quality. Community fine-tunes outside <code>facebook</code> were not looked at.</p>
+
+<h3>9.1 Tested: conversion and word error rate (WER, lower is better)</h3>
+<p>12 English models fine-tuned for CTC, scored on the 73 clips of the LibriSpeech "clean" dummy set with greedy decoding and the same text normalisation on both sides. The Hugging Face reference is PyTorch float32 on the CPU. CTranslate2 runs on the CPU in float32 and on the ROCm GPU (gfx1151) in float16; each model was converted once in float32 and the compute type chosen at load. The difference in brackets is in WER points and relative to the reference. Yellow = supported but not identical to Hugging Face.</p>
+<table>
+<tr><th>checkpoint</th><th>architecture</th><th>norm / stable / bias flags</th><th>HF WER</th><th>CTranslate2 support</th><th>CT2 CPU float32 WER</th><th>CT2 GPU float16 WER</th></tr>
+<tr class="fail"><td>wav2vec2-base-100h</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>9.13</td><td><b>not supported</b>: AttributeError: no layer_norm (group-norm front-end)</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-base-960h</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>5.30</td><td><b>not supported</b>: AttributeError: no layer_norm (group-norm front-end)</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-large-960h</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>3.83</td><td><b>not supported</b>: AttributeError: no layer_norm (group-norm front-end)</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-en</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>43.57</td><td><b>not supported</b>: AttributeError: no layer_norm (group-norm front-end)</td><td>-</td><td>-</td></tr>
+<tr><td>wav2vec2-large-960h-lv60</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>3.30</td><td><b>supported</b></td><td>3.30 (same)</td><td>3.30 (same)</td></tr>
+<tr><td>wav2vec2-large-960h-lv60-self</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>3.30</td><td><b>supported</b></td><td>3.30 (same)</td><td>3.30 (same)</td></tr>
+<tr class="warn"><td>wav2vec2-large-robust-ft-libri-960h</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>4.17</td><td><b>supported</b></td><td>4.17 (same)</td><td>4.35 (+0.17 pts, +4.2%)</td></tr>
+<tr><td>wav2vec2-large-robust-ft-swbd-300h</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>7.48</td><td><b>supported</b></td><td>7.48 (same)</td><td>7.48 (same)</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rel-pos-large-960h-ft</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>2.96</td><td><b>not supported</b>: ValueError: no conversion registered for Wav2Vec2ConformerConfig</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rel-pos-large-100h-ft</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>4.26</td><td><b>not supported</b>: ValueError: no conversion registered for Wav2Vec2ConformerConfig</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rope-large-960h-ft</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>2.96</td><td><b>not supported</b>: ValueError: no conversion registered for Wav2Vec2ConformerConfig</td><td>-</td><td>-</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rope-large-100h-ft</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>4.35</td><td><b>not supported</b>: ValueError: no conversion registered for Wav2Vec2ConformerConfig</td><td>-</td><td>-</td></tr>
+</table>
+<ul>
+<li>Result: <b>4 of the 12 convert (<code>large-960h-lv60</code>, <code>large-960h-lv60-self</code>, <code>large-robust-ft-libri-960h</code>, <code>large-robust-ft-swbd-300h</code>), and all 4 match Hugging Face exactly on CPU float32</b>. The only difference on the GPU is <code>large-robust-ft-libri-960h</code> in float16: 4.35 against 4.17, which is one more wrong word among the 73 clips (too small to call a real regression).</li>
+<li>The 8 that do not convert: 4 group-norm checkpoints (AttributeError) and the 4 Wav2Vec2-Conformer ones (the converter has no registration for that architecture). The first draft of this table had a WER of 100 for the Conformer models; that was a mistake in my script (it loaded them with the wrong class and the weights were random). They are now scored correctly (2.96 to 4.35).</li>
+<li><code>base-10k-voxpopuli-ft-en</code> has a high Hugging Face WER (43.6) because it is trained on a different domain (VoxPopuli); the number is only the reference.</li>
+</ul>
+
+<h3>9.2 Predicted support for every scanned checkpoint (from the config only)</h3>
+<p>The rule I derived in section 4: supported only if the model is a CTC model with a vocabulary and <code>feat_extract_norm=layer</code>, <code>do_stable_layer_norm=True</code> and <code>conv_bias=True</code>. On the 12 tested models the prediction matched the real result in 12 of 12 cases. The other rows were not converted, so they are predictions only.</p>
+<table>
+<tr><th>category</th><th>count</th></tr>
+<tr><td>not convertible: pre-trained only (no CTC head or vocabulary)</td><td>56</td></tr>
+<tr><td>predicted supported (layer-norm / pre-norm / conv bias, CTC head)</td><td>18</td></tr>
+<tr><td>not supported: group-norm / post-norm / no conv bias variant</td><td>17</td></tr>
+<tr><td>not supported: other architecture (encoder-decoder, etc.)</td><td>16</td></tr>
+<tr><td>not supported: Wav2Vec2-Conformer (no converter)</td><td>6</td></tr>
+</table>
+<table>
+<tr><th>checkpoint</th><th>model type</th><th>architecture</th><th>norm / stable / bias flags</th><th>CTranslate2 support</th><th>basis</th></tr>
+<tr class="fail"><td>mms-1b</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>mms-1b-all</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>mms-1b-fl102</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>mms-1b-l1107</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr class="fail"><td>mms-300m</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>s2t-wav2vec2-large-en-ar</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>s2t-wav2vec2-large-en-ca</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>s2t-wav2vec2-large-en-de</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>s2t-wav2vec2-large-en-tr</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>w2v-bert-2.0</td><td>wav2vec2-bert</td><td>Wav2Vec2BertModel</td><td>None / None / None</td><td>no: pre-trained only</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-100h</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-base-100k-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-cs</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-de</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-en</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-es</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr><td>wav2vec2-base-10k-voxpopuli-ft-et</td><td>None</td><td>None</td><td>None / None / None</td><td>unknown: 404 Client Error. (Request ID: Root=1-6b1d19fc-419731e42d4fd</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-fi</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-fr</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-hr</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-hu</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-it</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr><td>wav2vec2-base-10k-voxpopuli-ft-lt</td><td>None</td><td>None</td><td>None / None / None</td><td>unknown: 404 Client Error. (Request ID: Root=1-6b1d19fe-6b738d620d5de</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-nl</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-pl</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-ro</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-sk</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-10k-voxpopuli-ft-sl</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-960h</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-base-bg-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-cs-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-da-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-de-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-el-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-en-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-es-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-es-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-et-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-fi-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-fr-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-fr-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-hr-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-hu-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-it-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-it-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-lt-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-lv-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-mt-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-nl-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-nl-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-pl-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-pt-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-ro-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-sk-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-sl-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-sv-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-base-sv-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rel-pos-large</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForPreTraining</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rel-pos-large-100h-ft</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rel-pos-large-960h-ft</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rope-large</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForPreTraining</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rope-large-100h-ft</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-conformer-rope-large-960h-ft</td><td>wav2vec2-conformer</td><td>Wav2Vec2ConformerForCTC</td><td>layer / True / True</td><td>no (predicted): Conformer architecture, no converter</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-large</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>group / False / False</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-100k-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-10k-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-960h</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>group / False / False</td><td>no (predicted): group-norm front-end, post-norm encoder, no conv bias</td><td>tested</td></tr>
+<tr><td>wav2vec2-large-960h-lv60</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>tested</td></tr>
+<tr><td>wav2vec2-large-960h-lv60-self</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-large-baltic-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-el-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-es-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-fr-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-fr-voxpopuli-v2</td><td>None</td><td>None</td><td>None / None / None</td><td>unknown: 404 Client Error. (Request ID: Root=1-6b1d1a15-0a4ce6fd18262</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-it-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-it-voxpopuli-v2</td><td>None</td><td>None</td><td>None / None / None</td><td>unknown: 404 Client Error. (Request ID: Root=1-6b1d1a16-7f59f8ce1a7c6</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-lv60</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-mt-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-nl-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-north_germanic-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-pt-voxpopuli-v2</td><td>None</td><td>None</td><td>None / None / None</td><td>unknown: 404 Client Error. (Request ID: Root=1-6b1d1a18-246f7172324e8</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-robust</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-robust-ft-libri-960h</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>tested</td></tr>
+<tr><td>wav2vec2-large-robust-ft-swbd-300h</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>tested</td></tr>
+<tr class="fail"><td>wav2vec2-large-romance-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-slavic-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-sv-voxpopuli</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-uralic-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-west_germanic-voxpopuli-v2</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-large-xlsr-53</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-dutch</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-french</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-german</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-italian</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-polish</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-portuguese</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-large-xlsr-53-spanish</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-lv-60-espeak-cv-ft</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-1b</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-1b-21-to-en</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-1b-en-to-15</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-2b</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-2b-21-to-en</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-2b-22-to-16</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-2b-en-to-15</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-300m</td><td>wav2vec2</td><td>Wav2Vec2ForPreTraining</td><td>layer / True / True</td><td>no: pre-trained only (no CTC head / vocabulary)</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-300m-21-to-en</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr class="fail"><td>wav2vec2-xls-r-300m-en-to-15</td><td>speech-encoder-decoder</td><td>SpeechEncoderDecoderModel</td><td>None / None / None</td><td>no (predicted): speech-encoder-decoder / SpeechEncoderDecoderModel, no converter</td><td>config only</td></tr>
+<tr><td>wav2vec2-xlsr-53-espeak-cv-ft</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-xlsr-53-phon-cv-babel-ft</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+<tr><td>wav2vec2-xlsr-53-phon-cv-ft</td><td>wav2vec2</td><td>Wav2Vec2ForCTC</td><td>layer / True / True</td><td>yes (predicted)</td><td>config only</td></tr>
+</table>
+<p>Caveats: MMS checkpoints use adapter layers that I did not test; Wav2Vec2-BERT has its own CTranslate2 loader and only <code>facebook/w2v-bert-2.0</code> (pre-trained only) is in the list, so it was not tested; the voxpopuli, xlsr and XLS-R language fine-tunes were not scored because they need non-English test data.</p>
+
+<h2>Not verified</h2>
+<ul>
+<li>CTranslate2 4.2.0 and 4.3.0 themselves (not on PyPI); 4.2.1 and 4.3.1 were used. 4.6.1, 4.6.2 and 4.6.3 to 4.7.2 were not run.</li>
+<li>Correctness of the old versions was checked on 4.3.1 only; other old versions are assumed to behave the same from their source.</li>
+<li>The parameter counts in the model-kinds table are approximate, from general knowledge, not measured here. XLS-R, MMS and the
+non-Wav2Vec2 families were not tested.</li>
+</ul>
+<p>Scripts: <code>investigations/wav2vec2/</code> (1 scan, 2 forced conversion, 3 flag by flag, 4 old-version correctness, 5 version matrix, 6 all-checkpoint matrix).</p>
+</body>
+</html>

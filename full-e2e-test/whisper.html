@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CTranslate2 PR #2231 - Whisper timestamp rules: bugs</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2em auto; padding: 0 1em; color: #222; }
+  h1 { font-size: 1.4em; } h2 { font-size: 1.15em; margin-top: 1.6em; }
+  code, pre { background: #f4f4f4; border-radius: 3px; font-size: 13px; }
+  code { padding: 1px 4px; } pre { padding: .7em; overflow-x: auto; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: 4px 10px; text-align: left; }
+  .fail { color: #b00020; font-weight: 600; } .ok { color: #1b7f3b; }
+</style>
+</head>
+<body>
+<h1>PR #2231 "Whisper: apply the timestamp rules on device, for all batches at once": bugs</h1>
+<p>PR: <a href="https://github.com/OpenNMT/CTranslate2/pull/2231">OpenNMT/CTranslate2#2231</a>
+(head <code>7e36a760</code>, base <code>4d58c871</code>). Tested on CPU and ROCm (gfx1151, HIP build).
+Tests were run on 2026-12-14.</p>
+
+<h2>Bug 1: GPU kernel ignores ranges with a negative start (CPU and GPU disagree)</h2>
+<p><b>Status:</b> <span class="fail">confirmed</span> on ROCm; not run on NVIDIA CUDA.</p>
+<p><b>Where:</b> <code>src/ops/timestamp_rules_gpu.cu:62</code></p>
+<pre>masked |= (i &gt;= rules[2 * r] &amp;&amp; i &lt; rules[2 * r + 1]);</pre>
+<p><b>Cause:</b> <code>i</code> is <code>cuda::index_t</code>, which is <code>unsigned int</code>
+(<code>src/cuda/helpers.h:39</code>), while <code>rules</code> is <code>int32_t</code>. A negative
+start such as <code>-5</code> is converted to 4294967291, so <code>i &gt;= rules[2*r]</code> is always
+false and the range is never masked. The CPU op clamps the start to 0 (<code>std::max&lt;dim_t&gt;(rule[2*r], 0)</code>)
+and does mask it, so the two backends give different results.</p>
+
+<p><b>Evidence:</b> the PR's own test fails on the GPU path; the CPU variant passes.</p>
+<table>
+  <tr><th>Test</th><th>Result</th></tr>
+  <tr><td>CPU/OpDeviceFPTest.TimestampRules/float32</td><td class="ok">pass</td></tr>
+  <tr><td>CUDA/OpDeviceFPTest.TimestampRules/float32</td><td class="fail">FAIL</td></tr>
+  <tr><td>CUDA/OpDeviceFPTest.TimestampRules/float16</td><td class="fail">FAIL</td></tr>
+  <tr><td>CUDA/OpDeviceFPTest.TimestampRules/bfloat16</td><td class="fail">FAIL</td></tr>
+</table>
+<pre>test_utils.h:41: Failure
+  x[i] Which is: 0     y[i] Which is: -inf    Value mismatch at index 32
+  x[i] Which is: 1     y[i] Which is: -inf    Value mismatch at index 33</pre>
+<p>Indices 32 and 33 are the first two entries of the last test row, whose rule is
+<code>{-5, 2, 6, 1000, 2000, 3000, 0}</code>. The range <code>[-5, 2)</code> should mask them and doesn't.
+The base commit passes all 627 tests; the PR passes 628 and fails only these 3.</p>
+
+<p><b>Impact:</b> Whisper is not affected. <code>whisper.cc</code> clamps every range with <code>std::min</code>
+on <code>size_t</code>, so it never sends a negative value. It is a bug in the op's contract (CPU and GPU
+behave differently) and the PR's own test fails on it.</p>
+<p><b>Suggested fix (not tested):</b> compare as signed, e.g.
+<code>(int)i &gt;= rules[2 * r] &amp;&amp; (int)i &lt; rules[2 * r + 1]</code>, or clamp the start to 0 on the host.</p>
+<p><b>Note:</b> the PR description says this test passes on CUDA. I could only reproduce on ROCm; the unsigned
+comparison is plain C++ semantics, so NVIDIA should fail too, but that is unchecked.</p>
+
+<h2>Checked, no problem found</h2>
+<ul>
+  <li>HIP build: <code>timestamp_rules_gpu.cu</code> is compiled for HIP through <code>CUDA_SOURCES</code>.</li>
+  <li>Decoding equivalence against the base commit (whisper-tiny, 24 windows, all containing timestamp tokens;
+      1x5, 8x5, 8x1, 4x5 and an out-of-range <code>max_initial_timestamp_index</code>):
+      tokens and scores identical on CPU (float32) and ROCm (float16), max score difference 0.</li>
+</ul>
+
+<h2>Not yet verified</h2>
+<ul>
+  <li>CPU float16 / bfloat16 logits: the CPU op only instantiates <code>float</code>.</li>
+  <li>Clean performance numbers and large-v3-turbo (first tiny runs were noisy).</li>
+  <li>The full-e2e-test whisper cases against the PR build.</li>
+</ul>
+</body>
+</html>

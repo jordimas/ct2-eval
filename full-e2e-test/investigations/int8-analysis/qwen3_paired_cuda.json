@@ -1,0 +1,1122 @@
+{
+  "float32": {
+    "outputs": [
+      "Denver Broncos",
+      "Carolina Panthers",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Denver Broncos",
+      "gold",
+      "golden anniversary",
+      "February 7, 2016",
+      "AFC",
+      "golden anniversary",
+      "American Football Conference",
+      "February 7, 2016",
+      "Denver Broncos",
+      "Levi's Stadium",
+      "Santa Clara, California",
+      "Super Bowl L",
+      "2015",
+      "2015",
+      "Santa Clara, California",
+      "Levi's Stadium",
+      "24–10",
+      "February 7, 2016",
+      "2016",
+      "Denver Broncos",
+      "Carolina Panthers",
+      "Denver Broncos",
+      "2015",
+      "Denver Broncos",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Super Bowl 50",
+      "Denver Broncos",
+      "Cam Newton",
+      "8",
+      "1995",
+      "Arizona Cardinals",
+      "The New England Patriots",
+      "Arizona Cardinals",
+      "New England Patriots",
+      "New England Patriots",
+      "4",
+      "Cam Newton",
+      "15–1",
+      "Cam Newton",
+      "12–4",
+      "4",
+      "New England Patriots",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "2",
+      "New England Patriots",
+      "Cam Newton",
+      "New England Patriots",
+      "Arizona Cardinals",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "1995",
+      "Von Miller",
+      "2",
+      "Denver Broncos",
+      "Von Miller",
+      "5",
+      "Newton",
+      "seven",
+      "Von Miller",
+      "3",
+      "2",
+      "Von Miller",
+      "linebacker",
+      "5",
+      "2",
+      "Von Miller",
+      "5",
+      "seven",
+      "3",
+      "Newton was limited by Denver's defense, which sacked him seven times and forced him",
+      "Von Miller",
+      "linebacker",
+      "7",
+      "3",
+      "Von Miller",
+      "2½",
+      "CBS",
+      "$5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "Super Bowl XLVII",
+      "CBS",
+      "$5 million",
+      "Beyoncé",
+      "Beyoncé",
+      "Coldplay",
+      "CBS",
+      "$5 million",
+      "Bruno Mars",
+      "3",
+      "CBS",
+      "$5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "CBS",
+      "Coldplay"
+    ],
+    "scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.42857142857142855,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.6666666666666666,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "weights_only": {
+    "outputs": [
+      "Denver Broncos",
+      "Carolina Panthers",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Denver Broncos",
+      "gold",
+      "golden anniversary",
+      "February 7, 2016",
+      "AFC",
+      "golden anniversary",
+      "American Football Conference",
+      "February 7, 2016",
+      "Denver Broncos",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Santa Clara, California",
+      "Super Bowl L",
+      "2015",
+      "2015",
+      "Santa Clara, California",
+      "Levi's Stadium",
+      "24–10",
+      "February 7, 2016",
+      "2016",
+      "Denver Broncos",
+      "Carolina Panthers",
+      "Denver Broncos",
+      "2015",
+      "Denver Broncos",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Super Bowl 50",
+      "Denver Broncos",
+      "Cam Newton",
+      "8",
+      "1995",
+      "Arizona Cardinals",
+      "The New England Patriots",
+      "Arizona Cardinals",
+      "New England Patriots",
+      "New England Patriots",
+      "4",
+      "Cam Newton",
+      "15–1",
+      "Cam Newton",
+      "12–4",
+      "4",
+      "New England Patriots",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "2",
+      "New England Patriots",
+      "Cam Newton",
+      "New England Patriots",
+      "Arizona Cardinals",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "1995",
+      "Von Miller",
+      "2",
+      "Denver",
+      "Von Miller",
+      "5",
+      "Newton",
+      "seven",
+      "Von Miller",
+      "3",
+      "2",
+      "Von Miller",
+      "linebacker",
+      "2½",
+      "2",
+      "Von Miller",
+      "5",
+      "seven",
+      "3",
+      "Newton was limited by Denver's defense, which sacked him seven times and forced him",
+      "Von Miller",
+      "linebacker",
+      "7",
+      "3",
+      "Von Miller",
+      "2½",
+      "CBS",
+      "$5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "Super Bowl XLVII",
+      "CBS",
+      "$5 million",
+      "Beyoncé",
+      "Beyoncé",
+      "Coldplay",
+      "CBS",
+      "$5 million",
+      "Bruno Mars",
+      "3",
+      "CBS",
+      "$5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "CBS",
+      "Coldplay"
+    ],
+    "scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9523809523809523,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.42857142857142855,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "int8": {
+    "outputs": [
+      "Denver Broncos",
+      "Carolina Panthers",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Denver Broncos",
+      "gold",
+      "golden anniversary",
+      "February 7, 2016",
+      "AFC",
+      "golden anniversary",
+      "American Football Conference",
+      "February 7, 2016",
+      "The Denver Broncos",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "San Francisco Bay Area",
+      "Super Bowl L",
+      "2015",
+      "2015",
+      "San Francisco Bay Area",
+      "Levi's Stadium",
+      "24–10",
+      "February 7, 2016",
+      "2016",
+      "Denver Broncos",
+      "Carolina Panthers",
+      "The Denver Broncos",
+      "2015",
+      "Denver Broncos",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California",
+      "Super Bowl 50",
+      "Denver Broncos",
+      "Cam Newton",
+      "8",
+      "1995",
+      "The Panthers defeated the Arizona Cardinals in the NFC Championship Game.",
+      "New England Patriots",
+      "Arizona Cardinals",
+      "The New England Patriots",
+      "New England Patriots",
+      "4",
+      "Cam Newton",
+      "15–1",
+      "Cam Newton",
+      "12–4",
+      "4",
+      "New England Patriots",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "2",
+      "The Denver Broncos beat the New England Patriots in the AFC Championship Game.",
+      "Cam Newton",
+      "The Denver Broncos beat the New England Patriots in the 2015 AFC",
+      "The Carolina Panthers beat the Arizona Cardinals in the 2015 NFC Championship",
+      "Cam Newton",
+      "Arizona Cardinals",
+      "1995",
+      "Von Miller",
+      "2",
+      "The Broncos took an early lead in Super Bowl 50 and never trailed.",
+      "Von Miller",
+      "5",
+      "Newton",
+      "seven",
+      "Von Miller",
+      "3",
+      "2",
+      "Von Miller",
+      "linebacker",
+      "2½",
+      "2",
+      "Von Miller",
+      "5",
+      "7",
+      "3",
+      "A fumble which they recovered for a touchdown",
+      "Von Miller",
+      "linebacker",
+      "7",
+      "3",
+      "Von Miller",
+      "2½",
+      "CBS",
+      "$5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "Super Bowl XLVII",
+      "CBS",
+      "$5 million",
+      "Beyoncé",
+      "Beyoncé",
+      "Coldplay",
+      "CBS",
+      "$5 million",
+      "Bruno Mars",
+      "3",
+      "CBS",
+      "5 million",
+      "Coldplay",
+      "Beyoncé and Bruno Mars",
+      "CBS",
+      "The Rev. Theodore Hesburgh, C.S.C., (191"
+    ],
+    "scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9523809523809523,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.42857142857142855,
+      0.8,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.4,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.4615384615384615,
+      1.0,
+      0.5,
+      0.3636363636363636,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.16666666666666669,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.2857142857142857,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ]
+  },
+  "answers": [
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "Carolina Panthers",
+      "Carolina Panthers",
+      "Carolina Panthers"
+    ],
+    [
+      "Santa Clara, California",
+      "Levi's Stadium",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara, California."
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "gold",
+      "gold",
+      "gold"
+    ],
+    [
+      "\"golden anniversary\"",
+      "gold-themed",
+      "\"golden anniversary"
+    ],
+    [
+      "February 7, 2016",
+      "February 7",
+      "February 7, 2016"
+    ],
+    [
+      "American Football Conference",
+      "American Football Conference",
+      "American Football Conference"
+    ],
+    [
+      "\"golden anniversary\"",
+      "gold-themed",
+      "gold"
+    ],
+    [
+      "American Football Conference",
+      "American Football Conference",
+      "American Football Conference"
+    ],
+    [
+      "February 7, 2016",
+      "February 7",
+      "February 7, 2016"
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "Levi's Stadium",
+      "Levi's Stadium",
+      "Levi's Stadium in the San Francisco Bay Area at Santa Clara"
+    ],
+    [
+      "Santa Clara",
+      "Santa Clara",
+      "Santa Clara"
+    ],
+    [
+      "Super Bowl L",
+      "L",
+      "Super Bowl L"
+    ],
+    [
+      "2015",
+      "the 2015 season",
+      "2015"
+    ],
+    [
+      "2015",
+      "2016",
+      "2015"
+    ],
+    [
+      "Santa Clara",
+      "Santa Clara",
+      "Santa Clara"
+    ],
+    [
+      "Levi's Stadium",
+      "Levi's Stadium",
+      "Levi's Stadium"
+    ],
+    [
+      "24–10",
+      "24–10",
+      "24–10"
+    ],
+    [
+      "February 7, 2016",
+      "February 7, 2016",
+      "February 7, 2016"
+    ],
+    [
+      "2015",
+      "2016",
+      "2016"
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "Carolina Panthers",
+      "Carolina Panthers",
+      "Carolina Panthers"
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "2015",
+      "the 2015 season",
+      "2015"
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "Santa Clara, California.",
+      "Levi's Stadium",
+      "Levi's Stadium"
+    ],
+    [
+      "Super Bowl",
+      "Super Bowl",
+      "Super Bowl"
+    ],
+    [
+      "Denver Broncos",
+      "Denver Broncos",
+      "Denver Broncos"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "8",
+      "eight",
+      "eight"
+    ],
+    [
+      "1995",
+      "1995",
+      "1995"
+    ],
+    [
+      "Arizona Cardinals",
+      "the Arizona Cardinals",
+      "Arizona Cardinals"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "Arizona Cardinals",
+      "the Arizona Cardinals",
+      "Arizona Cardinals"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "four",
+      "four",
+      "four"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "15–1",
+      "15–1",
+      "15–1"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "12–4",
+      "12–4",
+      "12–4"
+    ],
+    [
+      "4",
+      "four",
+      "four"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "Arizona Cardinals",
+      "the Arizona Cardinals",
+      "Arizona Cardinals"
+    ],
+    [
+      "2",
+      "second",
+      "second"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "New England Patriots",
+      "the New England Patriots",
+      "New England Patriots"
+    ],
+    [
+      "Arizona Cardinals",
+      "the Arizona Cardinals",
+      "Arizona Cardinals"
+    ],
+    [
+      "Cam Newton",
+      "Cam Newton",
+      "Cam Newton"
+    ],
+    [
+      "Arizona Cardinals",
+      "the Arizona Cardinals",
+      "Arizona Cardinals"
+    ],
+    [
+      "1995.",
+      "1995",
+      "1995"
+    ],
+    [
+      "Von Miller",
+      "Von Miller",
+      "Miller"
+    ],
+    [
+      "2",
+      "two",
+      "two"
+    ],
+    [
+      "Broncos",
+      "The Broncos",
+      "Broncos"
+    ],
+    [
+      "linebacker Von Miller",
+      "Von Miller",
+      "Miller"
+    ],
+    [
+      "five solo tackles",
+      "five",
+      "five"
+    ],
+    [
+      "Newton was limited by Denver's defense",
+      "Newton",
+      "Newton"
+    ],
+    [
+      "seven",
+      "seven",
+      "seven"
+    ],
+    [
+      "Von Miller",
+      "The Broncos",
+      "Miller"
+    ],
+    [
+      "three",
+      "three",
+      "three"
+    ],
+    [
+      "two",
+      "two",
+      "two"
+    ],
+    [
+      "Von Miller",
+      "Von Miller",
+      "Miller"
+    ],
+    [
+      "linebacker",
+      "linebacker",
+      "linebacker"
+    ],
+    [
+      "5",
+      "five",
+      "five"
+    ],
+    [
+      "2",
+      "two",
+      "two"
+    ],
+    [
+      "Von Miller",
+      "Von Miller",
+      "Von Miller"
+    ],
+    [
+      "5",
+      "five",
+      "five"
+    ],
+    [
+      "seven",
+      "seven",
+      "seven"
+    ],
+    [
+      "three",
+      "three",
+      "three"
+    ],
+    [
+      "a fumble",
+      "a fumble",
+      "fumble"
+    ],
+    [
+      "Von Miller",
+      "Von Miller",
+      "Von Miller"
+    ],
+    [
+      "linebacker",
+      "linebacker",
+      "linebacker"
+    ],
+    [
+      "seven",
+      "seven",
+      "seven"
+    ],
+    [
+      "three",
+      "three",
+      "three"
+    ],
+    [
+      "Von Miller",
+      "Von Miller",
+      "Von Miller"
+    ],
+    [
+      "five",
+      "five",
+      "five"
+    ],
+    [
+      "CBS",
+      "CBS",
+      "CBS"
+    ],
+    [
+      "$5 million",
+      "$5 million",
+      "$5 million"
+    ],
+    [
+      "Coldplay",
+      "Coldplay",
+      "Coldplay"
+    ],
+    [
+      "Beyoncé and Bruno Mars",
+      "Beyoncé and Bruno Mars",
+      "Beyoncé and Bruno Mars"
+    ],
+    [
+      "Super Bowl XLVII",
+      "Super Bowl XLVII",
+      "XLVII"
+    ],
+    [
+      "CBS",
+      "CBS",
+      "CBS"
+    ],
+    [
+      "$5 million",
+      "$5 million",
+      "$5 million"
+    ],
+    [
+      "Beyoncé",
+      "Beyoncé",
+      "Beyoncé"
+    ],
+    [
+      "Bruno Mars",
+      "Bruno Mars",
+      "Mars"
+    ],
+    [
+      "Coldplay",
+      "Coldplay",
+      "Coldplay"
+    ],
+    [
+      "CBS",
+      "CBS",
+      "CBS"
+    ],
+    [
+      "$5 million",
+      "$5 million",
+      "$5 million"
+    ],
+    [
+      "Bruno Mars",
+      "Bruno Mars",
+      "Bruno Mars,"
+    ],
+    [
+      "third",
+      "third",
+      "third"
+    ],
+    [
+      "CBS",
+      "CBS",
+      "CBS"
+    ],
+    [
+      "$5 million",
+      "$5 million",
+      "$5 million"
+    ],
+    [
+      "Coldplay",
+      "Coldplay",
+      "Coldplay"
+    ],
+    [
+      "Beyoncé and Bruno Mars",
+      "Beyoncé and Bruno Mars",
+      "Beyoncé and Bruno Mars"
+    ],
+    [
+      "CBS",
+      "CBS",
+      "CBS"
+    ],
+    [
+      "Coldplay",
+      "Coldplay",
+      "Coldplay"
+    ]
+  ]
+}

@@ -1,0 +1,6 @@
+[
+  {"model": "wav2vec2-base-960h", "hf": "facebook/wav2vec2-base-960h", "task": "asr", "metric": "wer",
+   "reason": "Not supported: group-norm front-end, post-norm encoder, no convolution bias. Conversion fails (AttributeError); never supported (see Wav2Vec2.html)."},
+  {"model": "wav2vec2-large-960h", "hf": "facebook/wav2vec2-large-960h", "task": "asr", "metric": "wer",
+   "reason": "Not supported: same group-norm layout as wav2vec2-base-960h. Conversion fails (AttributeError)."}
+]
