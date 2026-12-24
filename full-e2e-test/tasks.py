@@ -267,6 +267,15 @@ def lm_load(cfg, n):
                 answers=[r["answers"]["text"] for r in ds])
 
 
+def lm_translation_load(cfg, n):
+    """FLORES eng->cat as a few-shot completion, so base (non-chat) models can do it."""
+    src, ref = (_lines(FLORES / f"flores200.{x}", None) for x in ("eng", "cat"))
+    pair = "English: {}\nCatalan:".format
+    # shots come from the end of the file, away from the n sentences being scored
+    head = "".join(f"{pair(s)} {r}\n\n" for s, r in zip(src[-2:], ref[-2:]))
+    return dict(prompt=[head + pair(s) for s in src[:n]], ref=ref[:n])
+
+
 def _first_line(t):
     return t.strip().split("\n")[0].strip()
 
@@ -278,7 +287,7 @@ def lm_run_ct2(model_dir, cfg, data, dev, threads):
     toks = [tok.convert_ids_to_tokens(tok.encode(p)[-1500:]) for p in data["prompt"]]
 
     def go():
-        res = g.generate_batch(toks, max_length=16, sampling_topk=1,
+        res = g.generate_batch(toks, max_length=cfg.get("max_new_tokens", 16), sampling_topk=1,
                                include_prompt_in_result=False, max_batch_size=4)
         return [_first_line(tok.decode(r.sequences_ids[0], skip_special_tokens=True))
                 for r in res]
@@ -294,7 +303,7 @@ def lm_run_hf(cfg, data, dev):
     for p in data["prompt"]:
         x = torch.tensor([tok.encode(p)[-1500:]], device=dev)
         with torch.no_grad():
-            y = m.generate(x, do_sample=False, max_new_tokens=16,
+            y = m.generate(x, do_sample=False, max_new_tokens=cfg.get("max_new_tokens", 16),
                            pad_token_id=tok.eos_token_id)
         outs.append(_first_line(tok.decode(y[0, x.shape[1]:], skip_special_tokens=True)))
     return outs
@@ -507,6 +516,7 @@ TASKS = {
     "asr":           dict(load=asr_load, ct2=asr_run_ct2, hf=asr_run_hf),
     "tts":           dict(load=tts_load, ct2=tts_run_ct2, hf=tts_run_hf),
     "lm":            dict(load=lm_load, ct2=lm_run_ct2, hf=lm_run_hf),
+    "lm_translation": dict(load=lm_translation_load, ct2=lm_run_ct2, hf=lm_run_hf),
     "lm_long":       dict(load=lm_long_load, ct2=lm_long_run_ct2, hf=lm_long_run_hf),
     "encoder":       dict(load=enc_load, ct2=enc_run_ct2, hf=enc_run_hf),
 }
