@@ -26,6 +26,7 @@
     "mistral":    {"hf": "mistralai/Mistral-7B-v0.1", "task": "lm", "metric": "squad_f1", "big": true},
     "gemma2":     {"hf": "google/gemma-2-2b", "task": "lm", "metric": "squad_f1"},
     "gemma3":     {"hf": "google/gemma-3-1b-pt", "task": "lm", "metric": "squad_f1"},
+    "gemma3_it":  {"hf": "google/gemma-3-1b-it", "task": "lm", "metric": "squad_f1"},
     "gemma4":     {"hf": "google/gemma-4-12b", "task": "lm", "metric": "squad_f1", "big": true},
     "gemma2_long":  {"hf": "google/gemma-2-2b", "task": "lm_long", "metric": "token_agree", "convert_as": "gemma2", "prompt_tokens": 6144},
     "gemma3_long":  {"hf": "google/gemma-3-1b-pt", "task": "lm_long", "metric": "token_agree", "convert_as": "gemma3", "prompt_tokens": 2048},
