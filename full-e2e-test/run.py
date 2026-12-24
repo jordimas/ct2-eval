@@ -82,7 +82,8 @@ def child(args):
                     except OSError:
                         shutil.copy2(f.resolve(), dst)
             src = str(src_dir)
-        subprocess.run([str(Path(sys.executable).parent / "ct2-transformers-converter"), "--model", src,
+        subprocess.run([str(Path(sys.executable).parent / cfg.get("converter", "ct2-transformers-converter")),
+                        "--model", src,
                         "--output_dir", str(out_dir), "--quantization", quant,
                         "--force"], check=True, stdout=subprocess.DEVNULL)
     convert_s = time.time() - t0

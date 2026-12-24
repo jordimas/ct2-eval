@@ -26,6 +26,7 @@ model family the converters support, with a quality metric per task.
    | lm (decoder-only) | GPT-2, Llama, Mistral, Qwen2, Qwen3, Gemma 2/3/4 | few-shot extractive QA on SQuAD, F1 (greedy `generate_batch`) |
    | lm translation (decoder-only) | Gemma 4, Qwen3.8 | FLORES eng->cat as a 2-shot completion, BLEU (greedy) |
    | tts (Drama 3) | Drama 3 (`fishaudio/drama-3`, 41 GB, `big`) | FLORES English sentences synthesized by `ctranslate2.models.Drama3`, transcribed by whisper-tiny, round-trip WER. No HF implementation exists, so the reference is the ground-truth text and the pass criterion is the absolute `max_score` ceiling in `models.json` (15 WER) instead of the relative tolerance. Needs a local checkpoint (`local_snapshot`) and per-model `quants` (float32, int8_float32 on CPU). |
+   | tts (OmniVoice) | OmniVoice (`k2-fsa/OmniVoice`, `big`, needs CT2 4.9.5+) | same round-trip WER as Drama 3; clip duration estimated at 2.5 words per second |
    | encoder | BERT, DistilBERT, XLM-R | semantic similarity on STS-B, Spearman of cosine(mean-pooled embeddings) vs gold |
 
 4. **Pass criteria**: CT2 score must not be worse than the HF reference by more

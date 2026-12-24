@@ -455,22 +455,19 @@ def score_spearman(outs, data, hf):
     return 100 * float(spearmanr(cos, data["gold"]).correlation)
 
 
-# ------------------------------------------- TTS: round-trip WER (Drama 3)
+# ------------------------------------------- TTS: round-trip WER (Drama 3, OmniVoice)
 def tts_load(cfg, n):
     return dict(ref=[_norm(s) for s in _lines(FLORES / "flores200.eng", n)],
                 text=_lines(FLORES / "flores200.eng", n))
 
 
-def tts_run_ct2(model_dir, cfg, data, dev, threads):
-    """Synthesize each sentence with Drama3, then transcribe with the ASR model."""
+def _drama3_synth(model_dir, dev, threads):
     import ctranslate2
     from tokenizers import Tokenizer
-    from transformers import pipeline
     tk = Tokenizer.from_file(str(Path(model_dir) / "tokenizer.json"))
     tk.no_padding(); tk.no_truncation()
     model = ctranslate2.models.Drama3(model_dir, device=dev, intra_threads=threads,
                                       compute_type="default")
-    asr = pipeline("automatic-speech-recognition", model=cfg["asr_hf"], device=-1)
 
     def prompt(text):
         segs = ("<|im_start|>system\n", "convert the provided text to speech", "<|im_end|>\n",
@@ -481,14 +478,36 @@ def tts_run_ct2(model_dir, cfg, data, dev, threads):
         rows[:, 0] = ids
         return rows
 
+    def synth(text):
+        res = model.generate(prompt(text), max_frames=1024, seed=SEED)
+        return res["audio"], res["sample_rate"]
+    return synth
+
+
+def tts_run_ct2(model_dir, cfg, data, dev, threads):
+    """Synthesize each sentence with Drama3 or OmniVoice, then transcribe with the ASR model."""
+    from transformers import pipeline
+    asr = pipeline("automatic-speech-recognition", model=cfg["asr_hf"], device=-1)
+    if cfg.get("tts") == "omnivoice":
+        from ctranslate2.models import OmniVoiceTTS
+        tts = OmniVoiceTTS(model_dir, device=dev, intra_threads=threads)
+
+        def synth(text):
+            # OmniVoice needs a duration: ~2.5 words per second, capped at its 30 s limit
+            duration = min(30.0, 1.0 + len(text.split()) / 2.5)
+            audio = tts.generate(text, duration=duration, language="en", seed=SEED)
+            return audio, tts.sample_rate
+    else:
+        synth = _drama3_synth(model_dir, dev, threads)
+
     def go():
         outs = []
         for text in data["text"]:
-            res = model.generate(prompt(text), max_frames=1024, seed=SEED)
-            audio = np.asarray(res["audio"], dtype=np.float32)
+            audio, sr = synth(text)
+            audio = np.asarray(audio, dtype=np.float32).squeeze()
             from math import gcd
             from scipy.signal import resample_poly
-            sr = int(res["sample_rate"]); g = gcd(sr, 16000)
+            sr = int(sr); g = gcd(sr, 16000)
             audio = resample_poly(audio, 16000 // g, sr // g).astype(np.float32)
             a = asr({"array": audio, "sampling_rate": 16000},
                     generate_kwargs={"language": "en", "task": "transcribe"})

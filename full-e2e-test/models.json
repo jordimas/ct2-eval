@@ -42,6 +42,9 @@
     "drama3":     {"hf": "fishaudio/drama-3", "task": "tts", "metric": "tts_wer", "big": true,
                    "asr_hf": "openai/whisper-tiny", "max_score": 15.0, "local_snapshot": true,
                    "quants": {"cpu": ["float32", "int8_float32"], "cuda": ["float32"]}},
+    "omnivoice":  {"hf": "k2-fsa/OmniVoice", "task": "tts", "metric": "tts_wer", "big": true, "tts": "omnivoice",
+                   "converter": "ct2-omnivoice-converter", "asr_hf": "openai/whisper-tiny", "max_score": 15.0,
+                   "quants": {"cpu": ["float32", "int8_float32"], "cuda": ["float32"]}},
     "bert":       {"hf": "bert-base-uncased", "task": "encoder", "metric": "spearman"},
     "distilbert": {"hf": "distilbert-base-uncased", "task": "encoder", "metric": "spearman"},
     "xlmr":       {"hf": "xlm-roberta-base", "task": "encoder", "metric": "spearman"}
