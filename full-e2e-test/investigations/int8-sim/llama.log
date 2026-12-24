@@ -1,10 +1,0 @@
-Loading weights:   0%|          | 0/201 [00:00<?, ?it/s]Loading weights:  16%|█▋        | 33/201 [00:00<00:00, 311.73it/s]Loading weights:  32%|███▏      | 65/201 [00:00<00:00, 277.27it/s]Loading weights:  52%|█████▏    | 105/201 [00:00<00:00, 324.20it/s]Loading weights:  70%|██████▉   | 140/201 [00:00<00:00, 288.59it/s]Loading weights:  85%|████████▍ | 170/201 [00:01<00:00, 118.69it/s]Loading weights:  95%|█████████▌| 191/201 [00:01<00:00, 74.59it/s] Loading weights: 100%|██████████| 201/201 [00:02<00:00, 98.20it/s]
-MODEL TinyLlama/TinyLlama-1.1B-Chat-v1.0 tied=False lm_head_in max|x|=40.8 median=1.170 ratio=35
-RES float32 1.3686
-RES only qkv 1.3646
-RES only attn o 1.3639
-RES only mlp gate/up 1.3525
-RES only mlp down 1.3608
-RES only lm_head 1.3725
-RES all 1.3510
-RES all except lm_head 1.3505

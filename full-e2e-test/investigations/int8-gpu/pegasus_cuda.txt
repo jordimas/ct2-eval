@@ -1,6 +1,0 @@
-HF       cpu    float32       nan  (reference)
-float32  cuda   float32       14.456
-float32  cuda   float16       0.000
-float32  cuda   int8_float16  10.029
-int8     cuda   float16       0.000
-int8     cuda   int8_float16  10.029
