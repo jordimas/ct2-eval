@@ -18,7 +18,8 @@ from models import DEFAULT_QUANT, MODELS, TOLERANCE
 from tasks import METRICS, SEED, TASKS
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / "run"  # logs, converted models, HF reference cache
+# logs and converted models; set E2E_WORK to test another CT2 build from scratch
+WORK = Path(os.environ.get("E2E_WORK") or HERE / "run")
 RESULTS = HERE / "results"
 BASELINES = HERE / "baselines.json"
 
