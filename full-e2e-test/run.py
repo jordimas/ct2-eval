@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+import refs
 from models import DEFAULT_QUANT, MODELS, TOLERANCE
 from tasks import METRICS, SEED, TASKS
 
@@ -39,14 +40,6 @@ def key(name, quant, device):
 
 def passes(higher, score, ref, tol):
     return score >= ref * (1 - tol) if higher else score <= ref * (1 + tol)
-
-
-def _ref_payload(score, hf_out):
-    """HF reference cache entry; ASR transcripts are kept for the mismatch check."""
-    p = {"score": score}
-    if isinstance(hf_out, list) and all(isinstance(x, str) for x in hf_out):
-        p["outputs"] = hf_out
-    return p
 
 
 def child(args):
@@ -90,24 +83,25 @@ def child(args):
     go = task["ct2"](str(out_dir), cfg, data, args.device, args.threads)  # loads model
     print("CONVERT " + json.dumps(dict(convert_s=convert_s)), flush=True)
 
-    # 2. HF reference (cached per model/device/n)
+    # 2. HF reference: from hf_baselines.json, computed only if not there
     hf_dev = args.hf_device or args.device
-    ref_file = WORK / f"hfref-{name}-{hf_dev}-{n}.json"
-    if args.wait_ref:
+    ref = refs.get(name, cfg, hf_dev, n, data)
+    failed = WORK / f"hfref-{name}-{hf_dev}-{n}.failed"  # written by hf_baseline.py
+    if args.wait_ref and cfg["task"] != "tts":
         for _ in range(720):  # up to 1 h
-            if ref_file.exists():
+            if ref or failed.exists():
                 break
             time.sleep(5)
-    if ref_file.exists():
-        ref = json.loads(ref_file.read_text())
-        if "error" in ref:
-            raise SystemExit(f"HF reference failed: {ref['error']}")
-        ref_score = ref["score"]
-        hf_out = ref.get("outputs")
+            ref = refs.get(name, cfg, hf_dev, n, data)
+        if not ref and failed.exists():
+            raise SystemExit(f"HF reference failed: {failed.read_text()}")
+    if ref:
+        ref_score, hf_out = ref["score"], ref.get("outputs")
     else:
         hf_out = task["hf"](cfg, data, hf_dev)
         ref_score = scorer(hf_out, data, hf_out)
-        ref_file.write_text(json.dumps(_ref_payload(ref_score, hf_out)))
+        if cfg["task"] != "tts":  # TTS has no HF model, its reference is the input text
+            refs.put(name, cfg, hf_dev, n, ref_score, hf_out, data=data)
 
     # 3. CT2 run: warm-up, then timed runs
     outs = go()

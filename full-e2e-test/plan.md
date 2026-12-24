@@ -72,8 +72,11 @@ log filename.
     python hf_baseline.py --only marian,whisper --quick
 
 Computes the HuggingFace reference score per model (same data, same decoding,
-no CTranslate2). It fills the cache `run.py` reads (`run/hfref-*.json`) and
-writes `hf_baselines.json`; use `--force` to recompute. Use the same
+no CTranslate2). It stores score and output text in
+`hf_baselines.json`, which `run.py` reads and which is tracked in git, with the
+Transformers version, task and a hash of the input data. A
+reference is computed only if missing (or its checkpoint or metric changed);
+use `--force` after changing data, prompts or decoding. Use the same
 `--device` and `--num-samples`/`--quick` as the `run.py` invocation.
 
 ## Directories
