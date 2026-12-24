@@ -1,6 +1,6 @@
 name: whisper-benchmark
 
-# Compares CTranslate2 4.9.4 (PyPI) and the CI-built wheel of OpenNMT/CTranslate2 PR 2256 (run 50797018225) against whisper.cpp and sherpa-onnx (WER, time, RTF).
+# Compares CTranslate2 4.9.4 (PyPI) and 4.9.5 (CI build of its tag) against whisper.cpp and sherpa-onnx (WER, time, RTF).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ on:
 env:
   CT2_VERSIONS: "4.9.4"
   CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "50797018225"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
+  CT2_NEW_RUN: "51632443544"  # CI run of tag v4.9.5 (not on PyPI yet)
 
 jobs:
   whisper-benchmark:
@@ -119,11 +119,9 @@ jobs:
               --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 
-      # Extra engine: the CTranslate2 wheel built by another CI run, compared next to the PyPI release above.
-      # Platforms the run has no wheel for skip it.
-      - name: Download CI CTranslate2 wheel
+      # 4.9.5 is not on PyPI: use the wheel built by the CI run of its tag.
+      - name: Download CTranslate2 4.9.5 wheel
         id: newwheel
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,20 +133,18 @@ jobs:
             macos*) pat="macOS-arm64" ;;  # macos-15 is Apple Silicon
           esac
           art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1 || true)
-          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 0; fi
+          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 1; fi
           echo "using artifact $art"
           gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D new-wheels
           py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
           echo "wheel=$(ls new-wheels/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
 
-      - name: Run benchmark (CI CTranslate2 build)
-        if: steps.newwheel.outputs.wheel != ''
-        continue-on-error: true
+      - name: Run benchmark (CTranslate2 4.9.5)
         env:
           WHEEL: ${{ steps.newwheel.outputs.wheel }}
         run: |
-          uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; print('CI build:', ctranslate2.__version__, ctranslate2.__file__)"
-          uv run --with "$WHEEL" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@ci-$CT2_NEW_RUN" \
+          uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; assert ctranslate2.__version__ == '4.9.5', ctranslate2.__version__"
+          uv run --with "$WHEEL" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@4.9.5" \
             --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Summary
