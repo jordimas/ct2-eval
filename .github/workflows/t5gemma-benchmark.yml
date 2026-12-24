@@ -29,6 +29,8 @@ on:
 
 env:
   CT2_VERSIONS: "4.9.4"
+  CT2_NEW_REPO: OpenNMT/CTranslate2
+  CT2_NEW_RUN: "51519317926"  # CI run whose python-wheels-* artifacts are benchmarked as "ct2@ci-<run>"
 
 jobs:
   t5gemma-benchmark:
@@ -87,6 +89,37 @@ jobs:
         run: |
           uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@cached" \
             --models "$MODELS" --beams "$BEAMS" --segments "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
+
+      # Extra engine: the CTranslate2 wheel built by another CI run, compared next to the PyPI release above.
+      # Platforms the run has no wheel for skip it.
+      - name: Download CI CTranslate2 wheel
+        id: newwheel
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ matrix.os }}" in
+            ubuntu-22.04-arm) pat='Linux-aarch64' ;;
+            ubuntu*) pat='python-wheels-Linux-auto64' ;;
+            windows-11-arm) pat='Windows-ARM64' ;;
+            windows*) pat='python-wheels-Windows-auto64' ;;
+            macos*) pat="macOS-arm64" ;;  # macos-15 is Apple Silicon
+          esac
+          art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1 || true)
+          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 0; fi
+          echo "using artifact $art"
+          gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D new-wheels
+          py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
+          echo "wheel=$(ls new-wheels/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Run benchmark (CI CTranslate2 build)
+        if: steps.newwheel.outputs.wheel != ''
+        continue-on-error: true
+        env:
+          WHEEL: ${{ steps.newwheel.outputs.wheel }}
+        run: |
+          uv run --with "$WHEEL" --with "setuptools<81" python -c "import ctranslate2; print('CI build:', ctranslate2.__version__, ctranslate2.__file__)"
+          uv run --with "$WHEEL" --with "setuptools<81" bench.py --device "$DEVICE" --backends "ct2@ci-$CT2_NEW_RUN" --models "$MODELS" --beams "$BEAMS" --segments "$SEGMENTS" --runs "$RUNS" 2>&1 | tee -a bench.log
 
       - name: Summary
         if: always()

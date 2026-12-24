@@ -1,6 +1,6 @@
 name: silero-benchmark
 
-# Silero VAD v6: CTranslate2 SileroVAD (wheel built by a CI run of the jordimas/CTranslate2 silero PR) vs onnxruntime, the engine behind faster-whisper's VAD.
+# Silero VAD v6: CTranslate2 SileroVAD (4.9.5 wheel built by an OpenNMT/CTranslate2 CI run) vs onnxruntime, the engine behind faster-whisper's VAD.
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -18,8 +18,8 @@ on:
     paths: [.github/workflows/silero-benchmark.yml]  # lets the workflow run from a branch before it is on main
 
 env:
-  CT2_NEW_REPO: jordimas/CTranslate2
-  CT2_NEW_RUN: "49474074106"  # CI run whose python-wheels-* artifacts are benchmarked
+  CT2_NEW_REPO: OpenNMT/CTranslate2
+  CT2_NEW_RUN: "51519317926"  # CI run whose python-wheels-* artifacts are benchmarked
 
 jobs:
   silero-benchmark:
