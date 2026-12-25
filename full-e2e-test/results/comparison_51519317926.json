@@ -1,0 +1,697 @@
+{
+  "wheel_run": "https://github.com/OpenNMT/CTranslate2/actions/runs/51519317926",
+  "reference_sha256": "c66c438ce169d039f5b31c7bec9047ed29f385584b066992833a3ef81fefa38f",
+  "devices": {
+    "cpu_arm": {
+      "quality_changes": [],
+      "median_throughput_ratio": 1.0056053432545382,
+      "throughput_ratios": [
+        {
+          "model": "marian",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0217861441932161
+        },
+        {
+          "model": "marian",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9998610524299656
+        },
+        {
+          "model": "nllb",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0686259938447409
+        },
+        {
+          "model": "nllb",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0092472601836857
+        },
+        {
+          "model": "m2m100",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0507273733124278
+        },
+        {
+          "model": "m2m100",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.001050209414021
+        },
+        {
+          "model": "mbart",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0290459779878316
+        },
+        {
+          "model": "mbart",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0018057985649023
+        },
+        {
+          "model": "t5",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.048730674956854
+        },
+        {
+          "model": "t5",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0008869468511163
+        },
+        {
+          "model": "bart",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.8837385740568294
+        },
+        {
+          "model": "bart",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9982665252192306
+        },
+        {
+          "model": "pegasus",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0497910255377076
+        },
+        {
+          "model": "pegasus",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0012626645330591
+        },
+        {
+          "model": "whisper",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0072970528510408
+        },
+        {
+          "model": "whisper",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0116008371602356
+        },
+        {
+          "model": "wav2vec2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0198842693954193
+        },
+        {
+          "model": "wav2vec2",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0005151358154833
+        },
+        {
+          "model": "wav2vec2bert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0364442240407497
+        },
+        {
+          "model": "wav2vec2bert",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.001267090293083
+        },
+        {
+          "model": "gpt2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.020499325033565
+        },
+        {
+          "model": "gpt2",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.99089956690845
+        },
+        {
+          "model": "llama",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.013779341737759
+        },
+        {
+          "model": "llama",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0055575031417296
+        },
+        {
+          "model": "qwen2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0360983180288184
+        },
+        {
+          "model": "qwen2",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0056531833673468
+        },
+        {
+          "model": "qwen3",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0147335242746027
+        },
+        {
+          "model": "qwen3",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0054153367628853
+        },
+        {
+          "model": "gemma2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0052140620472954
+        },
+        {
+          "model": "gemma2",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9978603645679816
+        },
+        {
+          "model": "gemma3",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.007735381864976
+        },
+        {
+          "model": "gemma3",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0000892664478964
+        },
+        {
+          "model": "gemma3_it",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9722443539890232
+        },
+        {
+          "model": "gemma3_it",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9975587035648689
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9224850096260881
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9987621457830034
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0155681013873503
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9905409619680461
+        },
+        {
+          "model": "t5gemma",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.02785679039956
+        },
+        {
+          "model": "t5gemma",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9916978421766064
+        },
+        {
+          "model": "t5gemma_it",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0468737773521937
+        },
+        {
+          "model": "t5gemma_it",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9983664218846892
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.019068728575725
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 0.9944173710999161
+        },
+        {
+          "model": "bert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0616227654926549
+        },
+        {
+          "model": "bert",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0138891347192007
+        },
+        {
+          "model": "distilbert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0235761775024526
+        },
+        {
+          "model": "distilbert",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.0020921659836255
+        },
+        {
+          "model": "xlmr",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0682696061108239
+        },
+        {
+          "model": "xlmr",
+          "quant": "int8",
+          "wheel_vs_pypi_ratio": 1.001168338056039
+        }
+      ],
+      "failures": [
+        {
+          "model": "gpt2",
+          "quant": "int8",
+          "device": "cpu",
+          "metric": "squad_f1",
+          "score": 3.97936507936508,
+          "ref": 17.900299579647402,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 2.670776009998803,
+          "convert_s": 5.070564270019531,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gpt2_int8_cpu.log"
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "int8",
+          "device": "cpu",
+          "metric": "token_agree",
+          "score": 37.50888142379398,
+          "ref": 100.0,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.009559468417680784,
+          "convert_s": 0.0012009143829345703,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gemma2_long_int8_cpu.log"
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "int8",
+          "device": "cpu",
+          "metric": "token_agree",
+          "score": 52.69237914631921,
+          "ref": 100.0,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.06917265677724944,
+          "convert_s": 0.0004830360412597656,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gemma3_long_int8_cpu.log"
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float32",
+          "device": "cpu",
+          "metric": "rougeL",
+          "score": 9.504037535090049,
+          "ref": 10.385461856621806,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.3266781961380733,
+          "convert_s": 0.0002009868621826172,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "t5gemma2_float32_cpu.log"
+        },
+        {
+          "model": "distilbert",
+          "quant": "int8",
+          "device": "cpu",
+          "metric": "spearman",
+          "score": 45.16211271239898,
+          "ref": 47.960164234565816,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 322.37987339398205,
+          "convert_s": 4.482568979263306,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "distilbert_int8_cpu.log"
+        }
+      ]
+    },
+    "MPS": {
+      "quality_changes": [],
+      "median_throughput_ratio": 0.9893825807874347,
+      "throughput_ratios": [
+        {
+          "model": "marian",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9809178213219452
+        },
+        {
+          "model": "marian",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9918238491038628
+        },
+        {
+          "model": "nllb",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9893825807874347
+        },
+        {
+          "model": "nllb",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.979829960119461
+        },
+        {
+          "model": "m2m100",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9925835073923905
+        },
+        {
+          "model": "m2m100",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9856239819689183
+        },
+        {
+          "model": "mbart",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9956598188970901
+        },
+        {
+          "model": "mbart",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9817646628849244
+        },
+        {
+          "model": "t5",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9938625367403898
+        },
+        {
+          "model": "t5",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9908187907973921
+        },
+        {
+          "model": "bart",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.988731729033171
+        },
+        {
+          "model": "bart",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9884467672599978
+        },
+        {
+          "model": "pegasus",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9903249769050387
+        },
+        {
+          "model": "whisper",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9338254480176292
+        },
+        {
+          "model": "whisper",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9424988664936808
+        },
+        {
+          "model": "wav2vec2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9829423723195739
+        },
+        {
+          "model": "wav2vec2",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9831257307108663
+        },
+        {
+          "model": "wav2vec2bert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9861156927756459
+        },
+        {
+          "model": "wav2vec2bert",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9909542000617132
+        },
+        {
+          "model": "gpt2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9981629815096839
+        },
+        {
+          "model": "gpt2",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9949812969518983
+        },
+        {
+          "model": "llama",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9819248910489992
+        },
+        {
+          "model": "llama",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9972498769491738
+        },
+        {
+          "model": "qwen2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9982989768996409
+        },
+        {
+          "model": "qwen2",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9914362292839853
+        },
+        {
+          "model": "qwen3",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9940377740989809
+        },
+        {
+          "model": "qwen3",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9997251607670142
+        },
+        {
+          "model": "gemma2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.001588152017501
+        },
+        {
+          "model": "gemma2",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 1.0004658450187733
+        },
+        {
+          "model": "gemma3",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9948973735989927
+        },
+        {
+          "model": "gemma3",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9968274742074577
+        },
+        {
+          "model": "gemma3_it",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.993779899954444
+        },
+        {
+          "model": "gemma3_it",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9944704772183408
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 1.0034768017174183
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9975315671112825
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9835020253727464
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9754289162517747
+        },
+        {
+          "model": "t5gemma",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9616455296356063
+        },
+        {
+          "model": "t5gemma",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9625699429576733
+        },
+        {
+          "model": "t5gemma_it",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9681672534610294
+        },
+        {
+          "model": "t5gemma_it",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.977136796067471
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9606882778106455
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9928612203226249
+        },
+        {
+          "model": "bert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9812203628953247
+        },
+        {
+          "model": "bert",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.981183904555118
+        },
+        {
+          "model": "distilbert",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9822741211837395
+        },
+        {
+          "model": "distilbert",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9737319309880318
+        },
+        {
+          "model": "xlmr",
+          "quant": "float32",
+          "wheel_vs_pypi_ratio": 0.9867097219156123
+        },
+        {
+          "model": "xlmr",
+          "quant": "float16",
+          "wheel_vs_pypi_ratio": 0.9936253960918933
+        }
+      ],
+      "failures": [
+        {
+          "model": "pegasus",
+          "quant": "float16",
+          "convert": "ok",
+          "infer": "FAIL",
+          "status": "ERROR",
+          "err": " File \"/Users/masj/dev/ct2-eval/full-e2e-test/run.py\", line 246, in <module>\n    main()\n    ~~~~^^\n  File \"/Users/masj/dev/ct2-eval/full-e2e-test/run.py\", line 169, in main\n    return child(args)\n  File \"/Users/masj/dev/ct2-eval/full-e2e-test/run.py\", line 107, in child\n    outs = go()\n  File \"/Users/masj/dev/ct2-eval/full-e2e-test/tasks.py\", line 140, in go\n    res = tr.translate_batch(toks, beam_size=4, max_batch_size=8,\n                             max_decoding_length=128)\nIndexError: vector\n",
+          "log": "pegasus_float16_mps.log",
+          "device": "mps"
+        },
+        {
+          "model": "gemma3",
+          "quant": "float16",
+          "device": "mps",
+          "metric": "squad_f1",
+          "score": 0.0,
+          "ref": 76.67254901960784,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 3.3438300514805674,
+          "convert_s": 7.304754972457886,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gemma3_float16_mps.log"
+        },
+        {
+          "model": "gemma2_long",
+          "quant": "float16",
+          "device": "mps",
+          "metric": "token_agree",
+          "score": 93.67816091954023,
+          "ref": 100.0,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.0658620331867513,
+          "convert_s": 10.37663722038269,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gemma2_long_float16_mps.log"
+        },
+        {
+          "model": "gemma3_long",
+          "quant": "float16",
+          "device": "mps",
+          "metric": "token_agree",
+          "score": 0.0,
+          "ref": 100.0,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.4329232019902427,
+          "convert_s": 4.792213439941406e-05,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "gemma3_long_float16_mps.log"
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float32",
+          "device": "mps",
+          "metric": "rougeL",
+          "score": 9.504037535090049,
+          "ref": 10.385461856621806,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.25830192514532757,
+          "convert_s": 9.881546974182129,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "t5gemma2_float32_mps.log"
+        },
+        {
+          "model": "t5gemma2",
+          "quant": "float16",
+          "device": "mps",
+          "metric": "rougeL",
+          "score": 9.405829803298602,
+          "ref": 10.385461856621806,
+          "higher": true,
+          "n": 100,
+          "items_per_s": 0.26532294883635693,
+          "convert_s": 7.174469947814941,
+          "mismatch": null,
+          "convert": "ok",
+          "infer": "ok",
+          "status": "FAIL",
+          "log": "t5gemma2_float16_mps.log"
+        }
+      ]
+    }
+  }
+}

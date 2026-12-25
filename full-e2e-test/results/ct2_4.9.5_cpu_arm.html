@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ct2_4.9.5_cpu_arm</title><style>tr.fail { background: #ffd6d6; }</style>
+</head>
+<body>
+<h1>ct2_4.9.5_cpu_arm</h1>
+<table border="1" cellpadding="4">
+<tr><th>model</th><th>metric</th><th>score</th><th>hf reference</th></tr>
+<tr><td>bart (float32, cpu)</td><td>rougeL</td><td>26.66</td><td>24.65</td></tr>
+<tr><td>bart (int8, cpu)</td><td>rougeL</td><td>26.85</td><td>24.65</td></tr>
+<tr><td>bert (float32, cpu)</td><td>spearman</td><td>31.82</td><td>31.82</td></tr>
+<tr><td>bert (int8, cpu)</td><td>spearman</td><td>33.80</td><td>31.82</td></tr>
+<tr><td>distilbert (float32, cpu)</td><td>spearman</td><td>47.96</td><td>47.96</td></tr>
+<tr class="fail"><td>distilbert (int8, cpu)</td><td>spearman</td><td>45.16 FAIL</td><td>47.96</td></tr>
+<tr><td>gemma2 (float32, cpu)</td><td>squad_f1</td><td>85.30</td><td>85.30</td></tr>
+<tr><td>gemma2 (int8, cpu)</td><td>squad_f1</td><td>84.73</td><td>85.30</td></tr>
+<tr><td>gemma2_long (float32, cpu)</td><td>token_agree</td><td>100.00</td><td>100.00</td></tr>
+<tr class="fail"><td>gemma2_long (int8, cpu)</td><td>token_agree</td><td>37.51 FAIL</td><td>100.00</td></tr>
+<tr><td>gemma3 (float32, cpu)</td><td>squad_f1</td><td>76.67</td><td>76.67</td></tr>
+<tr><td>gemma3 (int8, cpu)</td><td>squad_f1</td><td>74.26</td><td>76.67</td></tr>
+<tr><td>gemma3_it (float32, cpu)</td><td>squad_f1</td><td>68.99</td><td>68.99</td></tr>
+<tr><td>gemma3_it (int8, cpu)</td><td>squad_f1</td><td>71.47</td><td>68.99</td></tr>
+<tr><td>gemma3_long (float32, cpu)</td><td>token_agree</td><td>100.00</td><td>100.00</td></tr>
+<tr class="fail"><td>gemma3_long (int8, cpu)</td><td>token_agree</td><td>52.69 FAIL</td><td>100.00</td></tr>
+<tr><td>gpt2 (float32, cpu)</td><td>squad_f1</td><td>17.90</td><td>17.90</td></tr>
+<tr class="fail"><td>gpt2 (int8, cpu)</td><td>squad_f1</td><td>3.98 FAIL</td><td>17.90</td></tr>
+<tr><td>llama (float32, cpu)</td><td>squad_f1</td><td>72.80</td><td>72.80</td></tr>
+<tr><td>llama (int8, cpu)</td><td>squad_f1</td><td>73.35</td><td>72.80</td></tr>
+<tr><td>m2m100 (float32, cpu)</td><td>bleu</td><td>38.75</td><td>38.75</td></tr>
+<tr><td>m2m100 (int8, cpu)</td><td>bleu</td><td>38.43</td><td>38.75</td></tr>
+<tr><td>marian (float32, cpu)</td><td>bleu</td><td>31.68</td><td>31.86</td></tr>
+<tr><td>marian (int8, cpu)</td><td>bleu</td><td>31.14</td><td>31.86</td></tr>
+<tr><td>mbart (float32, cpu)</td><td>bleu</td><td>23.50</td><td>23.50</td></tr>
+<tr><td>mbart (int8, cpu)</td><td>bleu</td><td>23.27</td><td>23.50</td></tr>
+<tr><td>nllb (float32, cpu)</td><td>bleu</td><td>41.47</td><td>41.83</td></tr>
+<tr><td>nllb (int8, cpu)</td><td>bleu</td><td>41.57</td><td>41.83</td></tr>
+<tr><td>pegasus (float32, cpu)</td><td>rougeL</td><td>16.82</td><td>14.91</td></tr>
+<tr><td>pegasus (int8, cpu)</td><td>rougeL</td><td>16.77</td><td>14.91</td></tr>
+<tr><td>qwen2 (float32, cpu)</td><td>squad_f1</td><td>81.63</td><td>81.63</td></tr>
+<tr><td>qwen2 (int8, cpu)</td><td>squad_f1</td><td>83.21</td><td>81.63</td></tr>
+<tr><td>qwen3 (float32, cpu)</td><td>squad_f1</td><td>86.50</td><td>86.50</td></tr>
+<tr><td>qwen3 (int8, cpu)</td><td>squad_f1</td><td>86.07</td><td>86.50</td></tr>
+<tr><td>t5 (float32, cpu)</td><td>bleu</td><td>28.91</td><td>29.02</td></tr>
+<tr><td>t5 (int8, cpu)</td><td>bleu</td><td>28.35</td><td>29.02</td></tr>
+<tr><td>t5gemma (float32, cpu)</td><td>rougeL</td><td>10.63</td><td>8.33</td></tr>
+<tr><td>t5gemma (int8, cpu)</td><td>rougeL</td><td>11.46</td><td>8.33</td></tr>
+<tr class="fail"><td>t5gemma2 (float32, cpu)</td><td>rougeL</td><td>9.50 FAIL</td><td>10.39</td></tr>
+<tr><td>t5gemma2 (int8, cpu)</td><td>rougeL</td><td>10.01</td><td>10.39</td></tr>
+<tr><td>t5gemma_it (float32, cpu)</td><td>rougeL</td><td>20.88</td><td>20.89</td></tr>
+<tr><td>t5gemma_it (int8, cpu)</td><td>rougeL</td><td>20.29</td><td>20.89</td></tr>
+<tr><td>wav2vec2 (float32, cpu)</td><td>wer</td><td>3.30 (transcripts differing from HF: 0.0%)</td><td>3.30</td></tr>
+<tr><td>wav2vec2 (int8, cpu)</td><td>wer</td><td>3.22 (transcripts differing from HF: 8.2%)</td><td>3.30</td></tr>
+<tr><td>wav2vec2bert (float32, cpu)</td><td>wer</td><td>10.70 (transcripts differing from HF: 0.0%)</td><td>10.70</td></tr>
+<tr><td>wav2vec2bert (int8, cpu)</td><td>wer</td><td>10.87 (transcripts differing from HF: 15.1%)</td><td>10.70</td></tr>
+<tr><td>whisper (float32, cpu)</td><td>wer</td><td>10.78 (transcripts differing from HF: 2.7%)</td><td>11.04</td></tr>
+<tr><td>whisper (int8, cpu)</td><td>wer</td><td>11.04 (transcripts differing from HF: 20.5%)</td><td>11.04</td></tr>
+<tr><td>xlmr (float32, cpu)</td><td>spearman</td><td>26.46</td><td>26.46</td></tr>
+<tr><td>xlmr (int8, cpu)</td><td>spearman</td><td>33.00</td><td>26.46</td></tr>
+</table>
+</body>
+</html>
