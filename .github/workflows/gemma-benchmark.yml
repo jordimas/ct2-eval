@@ -29,7 +29,7 @@ env:
 jobs:
   gemma-benchmark:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 240
+    timeout-minutes: 360  # windows-11-arm needs more than 4 h
     strategy:
       fail-fast: false
       matrix:
@@ -109,7 +109,9 @@ jobs:
           RUNS: ${{ inputs.runs }}
           DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps
         run: |
-          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --device "$DEVICE" --prompts "$PROMPTS" --runs "$RUNS" --backends "cpp,hf,ct2@4.9.4" 2>&1 | tee bench.log
+          # Each CTranslate2 version runs in its own process, so RSS does not include other engines.
+          uv run --with "setuptools<81" bench.py --device "$DEVICE" --prompts "$PROMPTS" --runs "$RUNS" --backends "cpp,hf" 2>&1 | tee bench.log
+          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --device "$DEVICE" --prompts "$PROMPTS" --runs "$RUNS" --backends "ct2@4.9.4" 2>&1 | tee -a bench.log
 
       - name: Run benchmark (CTranslate2 4.9.5)
         env:
@@ -129,7 +131,9 @@ jobs:
           RUNS: ${{ inputs.runs }}
           DEVICE: ${{ startsWith(matrix.os, 'macos') && 'all' || 'cpu' }}  # macOS: cpu + mps
         run: |
-          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" --backends "cpp,hf,ct2@4.9.4" 2>&1 | tee -a bench.log
+          # Each CTranslate2 version runs in its own process, so RSS does not include other engines.
+          uv run --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" --backends "cpp,hf" 2>&1 | tee -a bench.log
+          uv run --with "ctranslate2==4.9.4" --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" --backends "ct2@4.9.4" 2>&1 | tee -a bench.log
 
       - name: Run translation benchmark (CTranslate2 4.9.5)
         continue-on-error: true

@@ -114,8 +114,11 @@ jobs:
         env:
           ENGINES: ${{ matrix.os == 'windows-11-arm' && 'sherpa' || 'cpp,sherpa' }}
         run: |
+          # Each CTranslate2 version runs in its own process, so RSS does not include other engines.
+          uv run --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "$ENGINES" \
+            --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee bench.log
           for v in $CT2_VERSIONS; do
-            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "$ENGINES,ct2@$v" \
+            uv run --with "ctranslate2==$v" --with "setuptools<81" --with sherpa-onnx bench.py --device "$DEVICE" --backends "ct2@$v" \
               --models "$MODELS" --beams "$BEAMS" --seconds "$SECONDS_OF_AUDIO" --runs "$RUNS" 2>&1 | tee -a bench.log
           done
 
