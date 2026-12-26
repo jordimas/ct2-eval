@@ -902,13 +902,13 @@
     "ref": 0.0,
     "higher": false,
     "n": 100,
-    "items_per_s": 263.89272332611995,
-    "convert_s": 2.1024363040924072,
+    "items_per_s": 274.5899710909962,
+    "convert_s": 2.5084640979766846,
     "mismatch": null,
     "convert": "ok",
     "infer": "ok",
     "status": "PASS",
     "log": "silero_vad_float32_cpu.log",
-    "computed_at": "2026-12-26T07:45:40+00:00"
+    "computed_at": "2026-12-26T07:51:23+00:00"
   }
 ]
