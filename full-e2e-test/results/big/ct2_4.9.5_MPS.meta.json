@@ -1,0 +1,225 @@
+{
+  "skipped": [
+    {
+      "model": "qwen3_8",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "mistral",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "mistral_long",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "mistral_long",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "drama3",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Estimated float32 model weights alone need 133.7 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "drama3",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Estimated float16 model weights alone need 66.9 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "mistral",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Less than 5 GiB of free disk remained"
+    },
+    {
+      "model": "marian",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "nllb",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "m2m100",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "mbart",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "t5",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "bart",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "pegasus",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "whisper",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "wav2vec2",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "wav2vec2bert",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gpt2",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "llama",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "qwen2",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "qwen3",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gemma2",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gemma3",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gemma3_it",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gemma2_long",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "gemma3_long",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "t5gemma",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "t5gemma_it",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "t5gemma2",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "bert",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "distilbert",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    },
+    {
+      "model": "xlmr",
+      "device": "mps",
+      "reason": "Not included in big-model run"
+    }
+  ]
+}

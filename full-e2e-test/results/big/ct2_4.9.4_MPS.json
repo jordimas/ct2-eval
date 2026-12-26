@@ -1,0 +1,59 @@
+[
+  {
+    "model": "omnivoice",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "               ^^^^^^^^^^^^^^^^^^^^^^\n                        start_new_session, process_group)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.13/3.13.2/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1974, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-omnivoice-converter'\n",
+    "log": "omnivoice_float16_mps.log",
+    "device": "mps"
+  },
+  {
+    "model": "omnivoice",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "               ^^^^^^^^^^^^^^^^^^^^^^\n                        start_new_session, process_group)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.13/3.13.2/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1974, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-omnivoice-converter'\n",
+    "log": "omnivoice_float32_mps.log",
+    "device": "mps"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "meworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen3_5-float16', '--quantization', 'float16', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_float16_mps.log",
+    "device": "mps"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "meworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen3_5-float32', '--quantization', 'float32', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_float32_mps.log",
+    "device": "mps"
+  },
+  {
+    "model": "mistral",
+    "quant": "float16",
+    "device": "mps",
+    "metric": "squad_f1",
+    "score": 86.42857142857144,
+    "ref": 86.42857142857144,
+    "higher": true,
+    "n": 100,
+    "items_per_s": 0.4258082898432672,
+    "convert_s": 207.27173471450806,
+    "mismatch": null,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "PASS",
+    "log": "mistral_float16_mps.log"
+  }
+]

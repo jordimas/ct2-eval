@@ -5,16 +5,39 @@
 import html
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
 
 TEMPLATE = Path(__file__).resolve().parent / "template.html"
 
 
+def skipped_models(json_path, rows):
+    """Use recorded skip reasons, and list configured models absent from the report."""
+    metadata = json_path.with_suffix(".meta.json")
+    skipped = json.loads(metadata.read_text()).get("skipped", []) if metadata.exists() else []
+    # A later merged run may have completed a previously skipped case.
+    skipped = [s for s in skipped if not any(
+        r["model"] == s["model"]
+        and all(not s.get(k) or s[k] == r[k] for k in ("device", "quant"))
+        for r in rows)]
+    known = {r["model"] for r in rows} | {s["model"] for s in skipped}
+    cfg = json.loads((TEMPLATE.parent / "models.json").read_text())
+    skipped += [dict(model=name, reason="Not included in this report")
+                for name in cfg["models"] if name not in known]
+    return sorted(skipped, key=lambda s: (s["model"], s.get("device", ""), s.get("quant", "")))
+
+
 def render(json_path):
     json_path = Path(json_path)
     rows = sorted(json.loads(json_path.read_text()),
                   key=lambda r: (r["model"], r["quant"], r["device"]))
+    timestamps = [datetime.fromisoformat(r["computed_at"]).astimezone(timezone.utc)
+                  for r in rows if r.get("computed_at")]
+    computed_at = (max(timestamps).strftime("%Y-%m-%d %H:%M:%S UTC")
+                   if timestamps else "Not recorded (older report)")
+    if timestamps and len(timestamps) < len(rows):
+        computed_at += " (some older results have no recorded time)"
     cells = []
     for r in rows:
         if r["status"] == "ERROR":
@@ -30,9 +53,20 @@ def render(json_path):
         cells.append("<tr{}><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
             cls, html.escape(f"{r['model']} ({r['quant']}, {r['device']})"),
             html.escape(metric), html.escape(score), html.escape(ref)))
+    skips = skipped_models(json_path, rows)
+    skipped_cells = []
+    for s in skips:
+        details = ", ".join(s[k] for k in ("quant", "device") if s.get(k))
+        label = s["model"] + (f" ({details})" if details else "")
+        skipped_cells.append(f"<tr><td>{html.escape(label)}</td>"
+                             f"<td>{html.escape(s['reason'])}</td></tr>")
+    skipped_section = (
+        '<table border="1" cellpadding="4">\n<tr><th>model</th><th>reason</th></tr>\n'
+        + "\n".join(skipped_cells) + "\n</table>" if skips else "<p>None.</p>")
     out = json_path.with_suffix(".html")
     out.write_text(Template(TEMPLATE.read_text()).substitute(
-        title=html.escape(json_path.stem), rows="\n".join(cells)))
+        title=html.escape(json_path.stem), computed_at=html.escape(computed_at),
+        rows="\n".join(cells), skipped=skipped_section))
     return out
 
 

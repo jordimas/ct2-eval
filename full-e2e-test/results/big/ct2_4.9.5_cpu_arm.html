@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ct2_4.9.5_cpu_arm</title><style>tr.fail { background: #ffd6d6; }</style>
+</head>
+<body>
+<h1>ct2_4.9.5_cpu_arm</h1>
+<p><strong>Results last computed:</strong> Not recorded (older report)</p>
+<table border="1" cellpadding="4">
+<tr><th>model</th><th>metric</th><th>score</th><th>hf reference</th></tr>
+<tr><td>omnivoice (float32, cpu)</td><td>tts_wer</td><td>5.28</td><td>0.00</td></tr>
+<tr><td>omnivoice (int8_float32, cpu)</td><td>tts_wer</td><td>5.42</td><td>0.00</td></tr>
+<tr><td>qwen3_5 (float32, cpu)</td><td>squad_f1</td><td>67.78</td><td>67.78</td></tr>
+<tr class="fail"><td>qwen3_5 (int8, cpu)</td><td>squad_f1</td><td>59.78 FAIL</td><td>67.78</td></tr>
+</table>
+<h2>Skipped models</h2>
+<table border="1" cellpadding="4">
+<tr><th>model</th><th>reason</th></tr>
+<tr><td>bart (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>bert (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>distilbert (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>drama3 (float32, cpu)</td><td>Estimated float32 model weights alone need 133.7 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>drama3 (int8_float32, cpu)</td><td>Estimated int8_float32 model weights alone need 33.4 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma2 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>gemma2_long (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>gemma3 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>gemma3_it (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>gemma3_long (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>gemma4 (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4 (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_long (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_translate (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gpt2 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>llama (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>m2m100 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>marian (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>mbart (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>mistral (float32, cpu)</td><td>Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>mistral (int8, cpu)</td><td>Less than 5 GiB of free disk remained</td></tr>
+<tr><td>mistral_long (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>mistral_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>nllb (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>pegasus (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>qwen2 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>qwen3 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>qwen3_8 (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8 (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8_translate (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>t5 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>t5gemma (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>t5gemma2 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>t5gemma_it (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>wav2vec2 (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>wav2vec2bert (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>whisper (cpu)</td><td>Not included in big-model run</td></tr>
+<tr><td>xlmr (cpu)</td><td>Not included in big-model run</td></tr>
+</table>
+</body>
+</html>

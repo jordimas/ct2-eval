@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import refs
@@ -127,12 +128,19 @@ def flush_results(rows, args):
     import ctranslate2
     plat = args.platform or detect_platform(args.device)
     out = RESULTS / f"ct2_{ctranslate2.__version__}_{plat}.json"
+    computed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for r in rows:
+        r.setdefault("computed_at", computed_at)
     rows = [dict(r, device=args.device) for r in rows]
     # fresh by default: the report holds only this run's cases; --merge keeps rows of earlier runs
     old = json.loads(out.read_text()) if args.merge and out.exists() else []
     k = lambda r: (r["model"], r["quant"], r["device"])
     new = {k(r) for r in rows}
     out.write_text(json.dumps([r for r in old if k(r) not in new] + rows, indent=2))
+    metadata_path = out.with_suffix(".meta.json")
+    metadata = json.loads(metadata_path.read_text()) if args.merge and metadata_path.exists() else {}
+    metadata["skipped"] = metadata.get("skipped", []) + getattr(args, "skipped", [])
+    metadata_path.write_text(json.dumps(metadata, indent=2))
     from report import render
     return out, render(out)
 
@@ -179,6 +187,12 @@ def main():
     jobs = [(name, q) for name in names
             if not (MODELS[name].get("big") and not args.include_big and not args.only)
             for q in ([x for x in args.quant.split(",") if x] or MODELS[name].get("quants", {}).get(args.device) or quants)[:1 if args.quick else None]]
+    selected = {name for name, _ in jobs}
+    args.skipped = [
+        dict(model=name, device=args.device, reason=(
+            "Excluded by --only" if args.only
+            else "Big model excluded; enable with --include-big"))
+        for name in MODELS if name not in selected]
     t_start, done = time.time(), 0
 
     def progress():

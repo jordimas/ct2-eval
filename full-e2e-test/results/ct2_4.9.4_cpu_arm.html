@@ -4,6 +4,7 @@
 </head>
 <body>
 <h1>ct2_4.9.4_cpu_arm</h1>
+<p><strong>Results last computed:</strong> Not recorded (older report)</p>
 <table border="1" cellpadding="4">
 <tr><th>model</th><th>metric</th><th>score</th><th>hf reference</th></tr>
 <tr><td>bart (float32, cpu)</td><td>rougeL</td><td>26.66</td><td>24.65</td></tr>
@@ -56,6 +57,27 @@
 <tr><td>whisper (int8, cpu)</td><td>wer</td><td>11.04 (transcripts differing from HF: 20.5%)</td><td>11.04</td></tr>
 <tr><td>xlmr (float32, cpu)</td><td>spearman</td><td>26.46</td><td>26.46</td></tr>
 <tr><td>xlmr (int8, cpu)</td><td>spearman</td><td>33.00</td><td>26.46</td></tr>
+</table>
+<h2>Skipped models</h2>
+<table border="1" cellpadding="4">
+<tr><th>model</th><th>reason</th></tr>
+<tr><td>drama3 (float32, cpu)</td><td>Estimated float32 model weights alone need 133.7 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>drama3 (int8_float32, cpu)</td><td>Estimated int8_float32 model weights alone need 33.4 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4 (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4 (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_long (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>gemma4_translate (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>mistral (float32, cpu)</td><td>Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>mistral_long (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>mistral_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>omnivoice (cpu)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
+<tr><td>qwen3_5 (cpu)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
+<tr><td>qwen3_8 (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8 (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>qwen3_8_translate (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 </table>
 </body>
 </html>
