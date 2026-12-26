@@ -7,8 +7,7 @@ Audio: distinct FLEURS `en_us` test utterances (downloaded into `data/en_us`), `
 ## Setup
 
 ```sh
-make download-ct2     # wheels from the CI run (CT2_RUN=51632443544), needs gh auth
-make install-ct2      # or: make install-ct2 CT2_WHEEL=path/to/ctranslate2-*.whl
+make install-ct2      # CTranslate2 4.9.5 from PyPI; or: make install-ct2 CT2_WHEEL=path/to/ctranslate2-*.whl
 make ct2-model        # converts snakers4/silero-vad v6.0 (same weights as faster-whisper's v6)
 ```
 

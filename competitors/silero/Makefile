@@ -1,23 +1,13 @@
-# CTranslate2 build under test: CI run of tag v4.9.5
-CT2_REPO ?= OpenNMT/CTranslate2
-CT2_RUN  ?= 51632443544
-CT2_WHEEL ?=
-# Wheel artifact of the run (python-wheels-<OS>-<arch>)
-ARTIFACT ?= python-wheels-Linux-auto64
-PYTAG    := $(shell uv run --no-sync python -c 'import sys;print(f"cp{sys.version_info.major}{sys.version_info.minor}")')
+# CTranslate2 under test: a PyPI requirement, or a path to a local .whl
+CT2_WHEEL ?= ctranslate2==4.9.5
 
 .DEFAULT_GOAL := help
 help:
-	@echo "targets: download-ct2  install-ct2  ct2-model  (CT2_WHEEL=file.whl to skip the download)"
-
-# Wheels of the CI run; needs the run to have finished the build-python-wheels job
-download-ct2:
-	rm -rf ct2-artifact && mkdir ct2-artifact
-	gh run download $(CT2_RUN) -R $(CT2_REPO) -p '$(ARTIFACT)' -D ct2-artifact
+	@echo "targets: install-ct2  ct2-model  (CT2_WHEEL=file.whl to test a local build)"
 
 install-ct2:
 	uv sync
-	uv pip install --reinstall-package ctranslate2 $(or $(CT2_WHEEL),$(shell ls ct2-artifact/*/ctranslate2-*-$(PYTAG)-$(PYTAG)-manylinux*x86_64*.whl 2>/dev/null | head -1))
+	uv pip install --reinstall-package ctranslate2 $(CT2_WHEEL)
 
 # onnxruntime runs the Silero VAD v6 ONNX bundled in faster-whisper. The CTranslate2 converter needs the
 # snakers4/silero-vad file instead: v6.0 has the same weights.
@@ -39,4 +29,4 @@ models/silero_vad_16k_op15.onnx:
 models/silero_vad_ct2: models/silero_vad_16k_op15.onnx
 	uv run --no-sync ct2-silero-vad-converter --model $< --output_dir $@
 
-.PHONY: help download-ct2 install-ct2 ct2-model
+.PHONY: help install-ct2 ct2-model

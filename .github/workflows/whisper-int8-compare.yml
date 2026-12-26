@@ -1,5 +1,5 @@
 name: whisper-int8-compare
-# Compares Whisper int8 transcripts of CTranslate2 4.9.4 and a CI build, utterance by utterance.
+# Compares Whisper int8 transcripts of CTranslate2 4.9.4 and 4.9.5 (both from PyPI), utterance by utterance.
 
 on:
   workflow_dispatch:
@@ -12,10 +12,6 @@ on:
         description: Max seconds of audio
         default: "1800"
         type: string
-
-env:
-  CT2_NEW_REPO: OpenNMT/CTranslate2
-  CT2_NEW_RUN: "51519317926"
 
 jobs:
   whisper-int8-compare:
@@ -52,31 +48,9 @@ jobs:
         run: |
           uv run --with "ctranslate2==4.9.4" --with "setuptools<81" transcripts.py run --out old.json --seconds "$SECONDS_OF_AUDIO"
 
-      - name: Download CI CTranslate2 wheel
-        id: newwheel
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Transcribe with CTranslate2 4.9.5
         run: |
-          case "${{ matrix.os }}" in
-            ubuntu-22.04-arm) pat='Linux-aarch64' ;;
-            ubuntu*) pat='python-wheels-Linux-auto64' ;;
-            windows-11-arm) pat='Windows-ARM64' ;;
-            windows*) pat='python-wheels-Windows-auto64' ;;
-            macos*) pat="macOS-arm64" ;;  # macos-15 is Apple Silicon
-          esac
-          art=$(gh api "repos/$CT2_NEW_REPO/actions/runs/$CT2_NEW_RUN/artifacts" --paginate --jq '.artifacts[].name' | grep -i "$pat" | grep -vi rocm | head -1 || true)
-          if [ -z "$art" ]; then echo "no wheel artifact for ${{ matrix.os }} in run $CT2_NEW_RUN"; exit 0; fi
-          echo "using artifact $art"
-          gh run download "$CT2_NEW_RUN" -R "$CT2_NEW_REPO" -n "$art" -D new-wheels
-          py=$(uv run python -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')")
-          echo "wheel=$(ls new-wheels/*-$py-$py-*.whl | head -1)" >> "$GITHUB_OUTPUT"
-
-      - name: Transcribe with the CI build
-        env:
-          WHEEL: ${{ steps.newwheel.outputs.wheel }}
-        run: |
-          test -n "$WHEEL"  # fail rather than compare nothing
-          uv run --with "$WHEEL" --with "setuptools<81" transcripts.py run --out new.json --seconds "$SECONDS_OF_AUDIO"
+          uv run --with "ctranslate2==4.9.5" --with "setuptools<81" transcripts.py run --out new.json --seconds "$SECONDS_OF_AUDIO"
 
       - name: Compare
         run: |
