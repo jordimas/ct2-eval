@@ -14,8 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-FLORES = ROOT / "release"
+FLORES = Path(__file__).resolve().parent
 SEED = 1234
 
 
@@ -32,7 +31,7 @@ def _tok(cfg):
 # ---------------------------------------------------------------- translation
 def translation_load(cfg, n):
     lang = cfg.get("lang", "ca")
-    if lang == "ca":  # FLORES-200 eng->cat, shipped in release/
+    if lang == "ca":  # FLORES-200 eng->cat, shipped next to this file
         return dict(src=_lines(FLORES / "flores200.eng", n),
                     ref=_lines(FLORES / "flores200.cat", n))
     from datasets import load_dataset
