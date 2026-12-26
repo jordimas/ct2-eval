@@ -37,6 +37,12 @@ model family the converters support, with a quality metric per task.
    fixed threads (`--threads 2`), sequential runs, fresh process per case.
    Throughput (median over `--runs`) is recorded but is *not* a pass criterion.
 
+Silero VAD uses the official v6 safetensors conversion and ONNX reference at a
+pinned Git revision. It runs on CPU in float32; GPU reports record the unsupported
+device as a skip. Its inputs include LibriSpeech audio, silence, a partial chunk,
+and a stream longer than 512 chunks. The maximum absolute probability difference
+from ONNX must be at most `1e-5`, including across repeated inference calls.
+
 Out of scope for now: AWQ/GPTQ checkpoints, multi-GPU, and model families
 needing custom converters (Gemma3/4, T5Gemma, Parakeet - see `../samples`).
 Add them as registry entries once their converter paths are stable.

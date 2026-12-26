@@ -1,0 +1,11 @@
+{
+  "checkpoint": "mistralai/Ministral-3-3B-Base-2512",
+  "versions": [
+    "4.9.4",
+    "4.9.5"
+  ],
+  "attempted_cases": 16,
+  "outcome": "All cases failed during conversion",
+  "reason": "No conversion is registered for the model configuration Mistral3Config",
+  "inference_ran": false
+}

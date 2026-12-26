@@ -841,5 +841,71 @@
     "infer": "ok",
     "status": "PASS",
     "log": "xlmr_float16_mps.log"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "rk/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen35-standard/4.9.4/qwen3_5-float16', '--quantization', 'float16', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_float16_mps.log",
+    "computed_at": "2026-12-26T07:36:06+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "rk/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen35-standard/4.9.4/qwen3_5-float32', '--quantization', 'float32', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_float32_mps.log",
+    "computed_at": "2026-12-26T07:36:15+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float32_mps.log",
+    "computed_at": "2026-12-26T07:38:11+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float16_mps.log",
+    "computed_at": "2026-12-26T07:38:17+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float32_mps.log",
+    "computed_at": "2026-12-26T07:38:24+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float16_mps.log",
+    "computed_at": "2026-12-26T07:38:31+00:00",
+    "device": "mps"
   }
 ]

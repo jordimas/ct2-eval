@@ -848,5 +848,67 @@
     "infer": "ok",
     "status": "PASS",
     "log": "xlmr_int8_cpu.log"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float32_cpu.log",
+    "computed_at": "2026-12-26T07:38:38+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3",
+    "quant": "int8",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_int8_cpu.log",
+    "computed_at": "2026-12-26T07:38:44+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float32_cpu.log",
+    "computed_at": "2026-12-26T07:38:51+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "int8",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_int8_cpu.log",
+    "computed_at": "2026-12-26T07:38:58+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "silero_vad",
+    "quant": "float32",
+    "device": "cpu",
+    "metric": "vad_max_abs_error",
+    "score": 1.5497207641601562e-06,
+    "ref": 0.0,
+    "higher": false,
+    "n": 100,
+    "items_per_s": 263.89272332611995,
+    "convert_s": 2.1024363040924072,
+    "mismatch": null,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "PASS",
+    "log": "silero_vad_float32_cpu.log",
+    "computed_at": "2026-12-26T07:45:40+00:00"
   }
 ]

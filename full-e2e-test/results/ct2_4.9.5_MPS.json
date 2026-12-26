@@ -841,5 +841,67 @@
     "infer": "ok",
     "status": "PASS",
     "log": "gemma2_long_float32_mps.log"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float16",
+    "device": "mps",
+    "metric": "squad_f1",
+    "score": 66.78095238095239,
+    "ref": 67.78095238095239,
+    "higher": true,
+    "n": 100,
+    "items_per_s": 0.6558190220795946,
+    "convert_s": 18.019432306289673,
+    "mismatch": null,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "PASS",
+    "log": "qwen3_5_float16_mps.log",
+    "computed_at": "2026-12-26T07:47:24+00:00"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float32_mps.log",
+    "computed_at": "2026-12-26T07:39:04+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float16_mps.log",
+    "computed_at": "2026-12-26T07:39:10+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float32_mps.log",
+    "computed_at": "2026-12-26T07:39:17+00:00",
+    "device": "mps"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float16",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float16_mps.log",
+    "computed_at": "2026-12-26T07:39:27+00:00",
+    "device": "mps"
   }
 ]

@@ -522,11 +522,79 @@ def tts_run_hf(cfg, data, dev):
     return list(data["ref"])
 
 
+# ------------------------------------------------------------------- Silero VAD
+def vad_model_file(cfg, field):
+    """Download an official model file at the immutable revision in models.json."""
+    from urllib.request import urlretrieve
+    cache = ROOT / "full-e2e-test/run/silero-vad-source"
+    cache.mkdir(parents=True, exist_ok=True)
+    url = cfg[field]
+    # Include the revision in the cache key so a new checkpoint is never reused.
+    import hashlib
+    path = cache / (hashlib.sha256(url.encode()).hexdigest()[:16] + "-" + url.rsplit("/", 1)[1])
+    if not path.exists():
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        urlretrieve(url, temporary)
+        temporary.replace(path)
+    return path
+
+
+def vad_load(cfg, n):
+    audio = asr_load(cfg, n)["audio"]
+    # Include silence, a partial chunk, and a stream spanning the 512-chunk block boundary.
+    audio += [np.zeros(16000, dtype=np.float32), audio[0][:33],
+              np.random.default_rng(SEED).normal(0, .01, 600 * 512 + 33).astype(np.float32)]
+    return dict(audio=audio)
+
+
+def vad_run_ct2(model_dir, cfg, data, dev, threads):
+    import ctranslate2
+    model = ctranslate2.models.SileroVAD(
+        model_dir, device=dev, compute_type="float32", intra_threads=threads)
+    return lambda: [model.predict(audio).tolist() for audio in data["audio"]]
+
+
+def vad_run_hf(cfg, data, dev):
+    """The official ONNX export is the numerical reference for this task."""
+    import onnxruntime as ort
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    options.inter_op_num_threads = 1
+    session = ort.InferenceSession(str(vad_model_file(cfg, "reference_url")),
+                                   sess_options=options, providers=["CPUExecutionProvider"])
+    outputs = []
+    for audio in data["audio"]:
+        state = np.zeros((2, 1, 128), dtype=np.float32)
+        context = np.zeros((1, 64), dtype=np.float32)
+        probabilities = []
+        for chunk in np.pad(audio, (0, -len(audio) % 512)).reshape(-1, 512):
+            window = np.concatenate([context, chunk[None]], axis=1)
+            probability, state = session.run(
+                None, {"input": window, "state": state, "sr": np.array(16000, dtype=np.int64)})
+            probabilities.append(float(probability.ravel()[0]))
+            context = window[:, -64:]
+        outputs.append(probabilities)
+    return outputs
+
+
+def score_vad(outs, data, hf):
+    if len(outs) != len(hf):
+        raise ValueError("VAD output count differs from the reference")
+    maximum = 0.
+    for actual, expected in zip(outs, hf):
+        a, b = np.asarray(actual), np.asarray(expected)
+        if a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise ValueError("Invalid VAD probabilities or chunk count")
+        maximum = max(maximum, float(np.max(np.abs(a - b), initial=0.)))
+    return maximum
+
+
 # metric name (as used in models.json) -> (scorer, higher_is_better)
 METRICS = {
     "bleu": (score_bleu, True), "chrf": (score_chrf, True),
     "rougeL": (score_rougeL, True), "wer": (score_wer, False),
     "tts_wer": (score_wer, False), "squad_f1": (score_squad_f1, True), "token_agree": (score_token_agree, True), "spearman": (score_spearman, True),
+    "vad_max_abs_error": (score_vad, False),
 }
 
 TASKS = {
@@ -538,4 +606,5 @@ TASKS = {
     "lm_translation": dict(load=lm_translation_load, ct2=lm_run_ct2, hf=lm_run_hf),
     "lm_long":       dict(load=lm_long_load, ct2=lm_long_run_ct2, hf=lm_long_run_hf),
     "encoder":       dict(load=enc_load, ct2=enc_run_ct2, hf=enc_run_hf),
+    "vad":           dict(load=vad_load, ct2=vad_run_ct2, hf=vad_run_hf),
 }

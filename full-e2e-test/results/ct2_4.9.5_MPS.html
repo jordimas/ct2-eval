@@ -4,7 +4,7 @@
 </head>
 <body>
 <h1>ct2_4.9.5_MPS</h1>
-<p><strong>Results last computed:</strong> Not recorded (older report)</p>
+<p><strong>Results last computed:</strong> 2026-12-26 07:47:24 UTC (some older results have no recorded time)</p>
 <table border="1" cellpadding="4">
 <tr><th>model</th><th>metric</th><th>score</th><th>hf reference</th></tr>
 <tr><td>bart (float16, mps)</td><td>rougeL</td><td>26.58</td><td>24.65</td></tr>
@@ -33,6 +33,10 @@
 <tr><td>marian (float32, mps)</td><td>bleu</td><td>31.68</td><td>31.86</td></tr>
 <tr><td>mbart (float16, mps)</td><td>bleu</td><td>23.49</td><td>23.50</td></tr>
 <tr><td>mbart (float32, mps)</td><td>bleu</td><td>23.50</td><td>23.50</td></tr>
+<tr class="fail"><td>ministral3 (float16, mps)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3 (float32, mps)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3_long (float16, mps)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3_long (float32, mps)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
 <tr><td>nllb (float16, mps)</td><td>bleu</td><td>41.55</td><td>41.83</td></tr>
 <tr><td>nllb (float32, mps)</td><td>bleu</td><td>41.47</td><td>41.83</td></tr>
 <tr class="fail"><td>pegasus (float16, mps)</td><td>-</td><td>ERROR (convert=ok, infer=FAIL)</td><td>-</td></tr>
@@ -41,6 +45,7 @@
 <tr><td>qwen2 (float32, mps)</td><td>squad_f1</td><td>81.63</td><td>81.63</td></tr>
 <tr><td>qwen3 (float16, mps)</td><td>squad_f1</td><td>86.50</td><td>86.50</td></tr>
 <tr><td>qwen3 (float32, mps)</td><td>squad_f1</td><td>86.50</td><td>86.50</td></tr>
+<tr><td>qwen3_5 (float16, mps)</td><td>squad_f1</td><td>66.78</td><td>67.78</td></tr>
 <tr><td>t5 (float16, mps)</td><td>bleu</td><td>28.91</td><td>29.02</td></tr>
 <tr><td>t5 (float32, mps)</td><td>bleu</td><td>28.91</td><td>29.02</td></tr>
 <tr><td>t5gemma (float16, mps)</td><td>rougeL</td><td>10.61</td><td>8.33</td></tr>
@@ -69,16 +74,12 @@
 <tr><td>gemma4_long (float32, mps)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>gemma4_translate (float16, mps)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>gemma4_translate (float32, mps)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral (float16, mps)</td><td>Less than 5 GiB of free disk remained</td></tr>
-<tr><td>mistral (float32, mps)</td><td>Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral_long (float16, mps)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral_long (float32, mps)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>omnivoice (mps)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
-<tr><td>qwen3_5 (mps)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
 <tr><td>qwen3_8 (float16, mps)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>qwen3_8 (float32, mps)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>qwen3_8_translate (float16, mps)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>qwen3_8_translate (float32, mps)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
+<tr><td>silero_vad (mps)</td><td>CPU float32 only; GPU inference is unsupported by the CT2 Silero VAD model</td></tr>
 </table>
 </body>
 </html>

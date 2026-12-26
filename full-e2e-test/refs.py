@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 FILE = Path(__file__).resolve().parent / "hf_baselines.json"
-NEEDS_OUTPUTS = ("asr", "lm_long")  # run.py compares CT2 text against the HF text
+NEEDS_OUTPUTS = ("asr", "lm_long", "vad")  # comparisons require reference outputs
 
 
 def _read():
@@ -49,7 +49,8 @@ def put(name, cfg, device, n, score, outputs, seconds=None, data=None):
         import transformers
         entry.update(task=cfg["task"], data=fingerprint(data),
                      transformers=transformers.__version__)
-    if isinstance(outputs, list) and all(isinstance(x, str) for x in outputs):
+    if cfg["task"] == "vad" or (
+            isinstance(outputs, list) and all(isinstance(x, str) for x in outputs)):
         entry["outputs"] = outputs
     if seconds is not None:
         entry["seconds"] = seconds

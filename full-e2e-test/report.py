@@ -25,6 +25,15 @@ def skipped_models(json_path, rows):
     cfg = json.loads((TEMPLATE.parent / "models.json").read_text())
     skipped += [dict(model=name, reason="Not included in this report")
                 for name in cfg["models"] if name not in known]
+    # Repeated --merge runs should not repeat omissions or hide specific reasons.
+    specific = {(s["model"], s.get("device", "")) for s in skipped if s.get("quant")}
+    unique = {}
+    for s in skipped:
+        key = (s["model"], s.get("device", ""), s.get("quant", ""))
+        if not s.get("quant") and key[:2] in specific:
+            continue
+        unique.setdefault(key, s)
+    skipped = list(unique.values())
     return sorted(skipped, key=lambda s: (s["model"], s.get("device", ""), s.get("quant", "")))
 
 
@@ -45,10 +54,11 @@ def render(json_path):
             ref = "-"
         else:
             metric = r["metric"]
-            score = f"{r['score']:.2f}" + ("" if r["status"] == "PASS" else " FAIL")
+            precision = ".6g" if metric == "vad_max_abs_error" else ".2f"
+            score = format(r["score"], precision) + ("" if r["status"] == "PASS" else " FAIL")
             if r.get("mismatch") is not None:
                 score += f" (transcripts differing from HF: {r['mismatch']:.1f}%)"
-            ref = f"{r['ref']:.2f}"
+            ref = format(r["ref"], precision)
         cls = "" if r["status"] == "PASS" else ' class="fail"'
         cells.append("<tr{}><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
             cls, html.escape(f"{r['model']} ({r['quant']}, {r['device']})"),

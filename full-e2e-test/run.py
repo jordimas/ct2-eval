@@ -63,6 +63,9 @@ def child(args):
     t0 = time.time()
     if not (out_dir / "model.bin").exists():
         src = cfg["hf"]
+        if cfg["task"] == "vad":
+            from tasks import vad_model_file
+            src = str(vad_model_file(cfg, "model_url"))
         if cfg.get("local_snapshot"):  # converter needs a local checkpoint dir (e.g. Drama 3)
             from huggingface_hub import snapshot_download
             snap = Path(snapshot_download(src))
@@ -186,13 +189,16 @@ def main():
     rows, failed = [], 0
     jobs = [(name, q) for name in names
             if not (MODELS[name].get("big") and not args.include_big and not args.only)
+            if args.device in MODELS[name].get("devices", [args.device])
             for q in ([x for x in args.quant.split(",") if x] or MODELS[name].get("quants", {}).get(args.device) or quants)[:1 if args.quick else None]]
     selected = {name for name, _ in jobs}
     args.skipped = [
         dict(model=name, device=args.device, reason=(
-            "Excluded by --only" if args.only
+            f"Unsupported device: {args.device}; supported: {', '.join(cfg['devices'])}"
+            if args.device not in cfg.get("devices", [args.device])
+            else "Excluded by --only" if args.only
             else "Big model excluded; enable with --include-big"))
-        for name in MODELS if name not in selected]
+        for name, cfg in MODELS.items() if name not in selected]
     t_start, done = time.time(), 0
 
     def progress():

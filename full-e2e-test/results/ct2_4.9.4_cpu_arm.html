@@ -4,7 +4,7 @@
 </head>
 <body>
 <h1>ct2_4.9.4_cpu_arm</h1>
-<p><strong>Results last computed:</strong> Not recorded (older report)</p>
+<p><strong>Results last computed:</strong> 2026-12-26 07:47:41 UTC (some older results have no recorded time)</p>
 <table border="1" cellpadding="4">
 <tr><th>model</th><th>metric</th><th>score</th><th>hf reference</th></tr>
 <tr><td>bart (float32, cpu)</td><td>rougeL</td><td>26.66</td><td>24.65</td></tr>
@@ -33,6 +33,10 @@
 <tr><td>marian (int8, cpu)</td><td>bleu</td><td>31.14</td><td>31.86</td></tr>
 <tr><td>mbart (float32, cpu)</td><td>bleu</td><td>23.50</td><td>23.50</td></tr>
 <tr><td>mbart (int8, cpu)</td><td>bleu</td><td>23.27</td><td>23.50</td></tr>
+<tr class="fail"><td>ministral3 (float32, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3 (int8, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3_long (float32, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>ministral3_long (int8, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
 <tr><td>nllb (float32, cpu)</td><td>bleu</td><td>41.47</td><td>41.83</td></tr>
 <tr><td>nllb (int8, cpu)</td><td>bleu</td><td>41.57</td><td>41.83</td></tr>
 <tr><td>pegasus (float32, cpu)</td><td>rougeL</td><td>16.82</td><td>14.91</td></tr>
@@ -41,6 +45,9 @@
 <tr><td>qwen2 (int8, cpu)</td><td>squad_f1</td><td>83.21</td><td>81.63</td></tr>
 <tr><td>qwen3 (float32, cpu)</td><td>squad_f1</td><td>86.50</td><td>86.50</td></tr>
 <tr><td>qwen3 (int8, cpu)</td><td>squad_f1</td><td>86.07</td><td>86.50</td></tr>
+<tr class="fail"><td>qwen3_5 (float32, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>qwen3_5 (int8, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
+<tr class="fail"><td>silero_vad (float32, cpu)</td><td>-</td><td>ERROR (convert=FAIL, infer=FAIL)</td><td>-</td></tr>
 <tr><td>t5 (float32, cpu)</td><td>bleu</td><td>28.91</td><td>29.02</td></tr>
 <tr><td>t5 (int8, cpu)</td><td>bleu</td><td>28.35</td><td>29.02</td></tr>
 <tr><td>t5gemma (float32, cpu)</td><td>rougeL</td><td>10.63</td><td>8.33</td></tr>
@@ -69,11 +76,7 @@
 <tr><td>gemma4_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>gemma4_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>gemma4_translate (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral (float32, cpu)</td><td>Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral_long (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
-<tr><td>mistral_long (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>omnivoice (cpu)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
-<tr><td>qwen3_5 (cpu)</td><td>Big model excluded from standard suite; see the separate big-model report</td></tr>
 <tr><td>qwen3_8 (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>qwen3_8 (int8, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>
 <tr><td>qwen3_8_translate (float32, cpu)</td><td>Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM</td></tr>

@@ -25,12 +25,6 @@
       "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "mistral",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM"
-    },
-    {
       "model": "gemma4",
       "device": "mps",
       "quant": "float32",
@@ -65,18 +59,6 @@
       "device": "mps",
       "quant": "float16",
       "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "mistral_long",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "mistral_long",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "drama3",
@@ -91,20 +73,84 @@
       "reason": "Estimated float16 model weights alone need 66.9 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "mistral",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Less than 5 GiB of free disk remained"
-    },
-    {
-      "model": "qwen3_5",
+      "model": "omnivoice",
       "device": "mps",
       "reason": "Big model excluded from standard suite; see the separate big-model report"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "mps",
+      "reason": "Excluded by --only"
     },
     {
       "model": "omnivoice",
       "device": "mps",
-      "reason": "Big model excluded from standard suite; see the separate big-model report"
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "omnivoice",
+      "device": "mps",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "silero_vad",
+      "device": "mps",
+      "reason": "CPU float32 only; GPU inference is unsupported by the CT2 Silero VAD model"
     }
   ]
 }

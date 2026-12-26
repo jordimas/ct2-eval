@@ -25,12 +25,6 @@
       "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "mistral",
-      "device": "cpu",
-      "quant": "float32",
-      "reason": "Estimated float32 model weights alone need 27.0 GiB; Mac has 24 GiB RAM"
-    },
-    {
       "model": "gemma4",
       "device": "cpu",
       "quant": "float32",
@@ -65,18 +59,6 @@
       "device": "cpu",
       "quant": "int8",
       "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "mistral_long",
-      "device": "cpu",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "mistral_long",
-      "device": "cpu",
-      "quant": "int8",
-      "reason": "Uncached required float32 HF reference weights alone need 27.0 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "drama3",
@@ -91,14 +73,149 @@
       "reason": "Estimated int8_float32 model weights alone need 33.4 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "qwen3_5",
+      "model": "omnivoice",
       "device": "cpu",
       "reason": "Big model excluded from standard suite; see the separate big-model report"
     },
     {
+      "model": "qwen3_8",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
       "model": "omnivoice",
       "device": "cpu",
-      "reason": "Big model excluded from standard suite; see the separate big-model report"
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "omnivoice",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "omnivoice",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "qwen3_8_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "drama3",
+      "device": "cpu",
+      "reason": "Excluded by --only"
+    },
+    {
+      "model": "omnivoice",
+      "device": "cpu",
+      "reason": "Excluded by --only"
     }
   ]
 }

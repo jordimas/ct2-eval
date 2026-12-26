@@ -848,5 +848,82 @@
     "infer": "ok",
     "status": "PASS",
     "log": "xlmr_int8_cpu.log"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "rk/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen35-standard/4.9.4/qwen3_5-float32', '--quantization', 'float32', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_float32_cpu.log",
+    "computed_at": "2026-12-26T07:36:25+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "int8",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ramework/Versions/3.13/lib/python3.13/subprocess.py\", line 579, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['/Users/masj/dev/ct2-eval/full-e2e-test/.venv/bin/ct2-transformers-converter', '--model', 'Qwen/Qwen3.5-4B', '--output_dir', '/Users/masj/dev/ct2-eval/full-e2e-test/run/qwen35-standard/4.9.4/qwen3_5-int8', '--quantization', 'int8', '--force']' returned non-zero exit status 1.\n",
+    "log": "qwen3_5_int8_cpu.log",
+    "computed_at": "2026-12-26T07:36:35+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_float32_cpu.log",
+    "computed_at": "2026-12-26T07:37:42+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3",
+    "quant": "int8",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_int8_cpu.log",
+    "computed_at": "2026-12-26T07:37:48+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_float32_cpu.log",
+    "computed_at": "2026-12-26T07:37:58+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "ministral3_long",
+    "quant": "int8",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "ValueError: No conversion is registered for the model configuration Mistral3Config",
+    "log": "ministral3_long_int8_cpu.log",
+    "computed_at": "2026-12-26T07:38:05+00:00",
+    "device": "cpu"
+  },
+  {
+    "model": "silero_vad",
+    "quant": "float32",
+    "convert": "FAIL",
+    "infer": "FAIL",
+    "status": "ERROR",
+    "err": "^^^^^^^^^^^^^^^^^\n                        start_new_session, process_group)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.13/3.13.2/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1974, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/masj/dev/ct2-eval/full-e2e-test/run/ministral3-e2e/.venv/bin/ct2-silero-vad-converter'\n",
+    "log": "silero_vad_float32_cpu.log",
+    "computed_at": "2026-12-26T07:47:41+00:00",
+    "device": "cpu"
   }
 ]
