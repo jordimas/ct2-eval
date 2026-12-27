@@ -8,7 +8,9 @@
 #include <random>
 #include <vector>
 
-__attribute__((target("+dotprod")))
+#if !defined(__APPLE__)
+__attribute__((target("arch=armv8.2-a+dotprod")))
+#endif
 static void sdot_gemm(const int8_t* a, const int8_t* w, int32_t* c, int m, int k, int n) {  // w: n x k, row major
   for (int i = 0; i < m; ++i)
     for (int j = 0; j < n; ++j) {
