@@ -1,5 +1,5 @@
 """Silero VAD v6: CTranslate2 SileroVAD vs faster-whisper's onnxruntime SileroVADModel (the drop-in it replaces)."""
-import argparse, json, platform, statistics, time
+import argparse, io, json, platform, statistics, tarfile, time, urllib.request
 from importlib.metadata import version
 from pathlib import Path
 import numpy as np
@@ -10,20 +10,22 @@ HERE = Path(__file__).parent
 RESULTS = HERE / "results"
 
 
-FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/parquet-data/en_us/test-00000-of-00001.parquet"
+FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/en_us/"
 
 
 def clips(minutes):
     """Distinct FLEURS en_us test utterances (16 kHz mono float32, multiples of 512 samples) totalling <= `minutes`. Cached in data/en_us."""
-    import io
-    from datasets import Audio, load_dataset
+    # tar + tsv rather than parquet: pyarrow has no Windows ARM64 wheel
     d = HERE / "data/en_us"
     if not (d / "done").exists() or not list(d.glob("*.wav")):
         d.mkdir(parents=True, exist_ok=True)
-        ds = load_dataset("parquet", data_files={"test": FLEURS}, split="test", streaming=True).cast_column("audio", Audio(decode=False))
-        for r in ds:
-            x, sr = sf.read(io.BytesIO(r["audio"]["bytes"]))
-            sf.write(d / f"{r['id']}.wav", x, sr, subtype="PCM_16")
+        with urllib.request.urlopen(FLEURS + "test.tsv") as f:
+            ids = {c[1]: c[0] for c in (line.split("\t") for line in f.read().decode("utf-8").splitlines())}
+        with urllib.request.urlopen(FLEURS + "audio/test.tar.gz") as f, tarfile.open(fileobj=f, mode="r|gz") as tar:
+            for m in tar:  # several recordings share an id: the last one wins
+                if m.isfile():
+                    x, sr = sf.read(io.BytesIO(tar.extractfile(m).read()))
+                    sf.write(d / f"{ids[Path(m.name).name]}.wav", x, sr, subtype="PCM_16")
         (d / "done").write_text("")
     out, total = [], 0
     for w in sorted(d.glob("*.wav")):
