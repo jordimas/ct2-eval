@@ -53,6 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Pin Python 3.12 on Linux (OpenVINO GenAI requires 3.11 or newer)
+        if: runner.os == 'Linux'
+        run: echo "UV_PYTHON=3.12" >> "$GITHUB_ENV"
+
       - name: Pin Python 3.14 (macOS picks 3.15, which CTranslate2 4.9.4 has no wheel for)
         if: runner.os == 'macOS'
         run: echo "UV_PYTHON=3.14" >> "$GITHUB_ENV"

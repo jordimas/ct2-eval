@@ -197,9 +197,14 @@ def openvino(name, device, threads, compute):
     import openvino_genai
     from huggingface_hub import snapshot_download
     model = snapshot_download(f"OpenVINO/whisper-{name}-{compute}-ov", revision=OV_REVISIONS[name][compute])
-    pipe = openvino_genai.WhisperPipeline(model, "CPU", INFERENCE_NUM_THREADS=threads, NUM_STREAMS=1)
+    pipe = active_beam = None
 
     def gen(path, lang, beam):
+        nonlocal pipe, active_beam
+        if beam != active_beam:  # compile during warm-up, with fresh decoder state for each beam
+            pipe = None
+            pipe = openvino_genai.WhisperPipeline(model, "CPU", INFERENCE_NUM_THREADS=threads, NUM_STREAMS=1)
+            active_beam = beam
         return " ".join(pipe.generate(c, language=f"<|{lang}|>", task="transcribe", num_beams=beam,
                                       do_sample=False, return_timestamps=False).texts[0].strip()
                         for c in chunks(path))
@@ -410,10 +415,20 @@ for device, compute, model, b in plan:
     print(f"loading {b} {model} {compute} on {device}...", flush=True)
     run = BACKENDS[base(b)](model, device, a.threads, compute)
     wav0 = next(iter(data.values()))[0][0]
-    run(wav0, "en", 1 if b == "sherpa" else beams[0])  # warm-up with the beam size that will be measured
+    if b != "openvino":
+        run(wav0, "en", 1 if b == "sherpa" else beams[0])
     for beam in [1] if b == "sherpa" else beams:  # sherpa-onnx: greedy only
         for cfg, utts in data.items():
-            runs, mems = zip(*[with_rss(lambda: [run(w, LANG[cfg], beam) for w, _ in utts], base(b) == "cpp") for _ in range(a.runs)])
+            try:
+                if b == "openvino":
+                    run(utts[0][0], LANG[cfg], beam)
+                runs, mems = zip(*[with_rss(lambda: [run(w, LANG[cfg], beam) for w, _ in utts], base(b) == "cpp") for _ in range(a.runs)])
+            except RuntimeError as exc:
+                if not (b == "openvino" and beam > 1 and platform.machine().lower() in ("arm64", "aarch64")
+                        and "could not create a primitive descriptor for the matmul primitive" in str(exc)):
+                    raise
+                print(f"::warning::OpenVINO ARM MatMul unsupported for {model} {compute} beam={beam} {cfg}, skipping")
+                continue
             totals = [sum(t for _, t in r) for r in runs]
             avg, std = statistics.mean(totals), (statistics.stdev(totals) if len(totals) > 1 else 0.0)
             hyp = [norm(h) for h, _ in runs[0]]
