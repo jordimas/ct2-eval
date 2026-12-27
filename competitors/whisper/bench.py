@@ -181,6 +181,31 @@ def ct2(name, device, threads, compute):
     return lambda *a: timed(lambda: gen(*a))
 
 
+# OpenVINO's official Whisper exports, pinned by weight precision.
+OV_REVISIONS = {
+    "tiny": {"fp16": "44662d68573bd732e50fc295d1c1ec47e77f67df", "int8": "a850762d97243dee30f46ca309720541af619ab0"},
+    "base": {"fp16": "84fbe975a79a8c996fd32c036558f29e2db6670f", "int8": "0606293f0511136ada21755a265492f623a934b8"},
+    "small": {"fp16": "2410d022171ca8a97343182f88eec8807a324db9", "int8": "5b831719e093f86e1970be663e524fe001489f9b"},
+    "medium": {"fp16": "eddc8397f55af66a5c4e411893e1b21caf187f0b", "int8": "8d43cce846729381f56bd45a1c70925cee2222ff"},
+    "large-v2": {"fp16": "bb163820f2a615bdf4418b2c6faafd076c24c632", "int8": "64d610787b33f4cfdb7503642b009903c0a920f8"},
+    "large-v3": {"fp16": "220761e60602a5ca694c409d5f424563b75d6820", "int8": "5603442ef51120fc1d5bb6c8749d01592b14acb5"},
+    "large-v3-turbo": {"fp16": "0250c28d68c7c10d6b5cb39707e876c0c66ab6f8", "int8": "b568445dd5dc8c695bde596f8acbb4694fd6ba64"},
+}
+
+
+def openvino(name, device, threads, compute):
+    import openvino_genai
+    from huggingface_hub import snapshot_download
+    model = snapshot_download(f"OpenVINO/whisper-{name}-{compute}-ov", revision=OV_REVISIONS[name][compute])
+    pipe = openvino_genai.WhisperPipeline(model, "CPU", INFERENCE_NUM_THREADS=threads, NUM_STREAMS=1)
+
+    def gen(path, lang, beam):
+        return " ".join(pipe.generate(c, language=f"<|{lang}|>", task="transcribe", num_beams=beam,
+                                      do_sample=False, return_timestamps=False).texts[0].strip()
+                        for c in chunks(path))
+    return lambda *a: timed(lambda: gen(*a))
+
+
 def sherpa(name, device, threads, compute):
     """sherpa-onnx (ONNX Runtime, CPU). Greedy search only: beam is ignored, so only beam 1 is run."""
     import sherpa_onnx
@@ -228,13 +253,13 @@ def ort(name, device, threads, compute):
     return transcription(processor, model, device, torch.float16)
 
 
-BACKENDS = {"ort": ort, "cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt-in: --backends sherpa (see README)
+BACKENDS = {"openvino": openvino, "ort": ort, "cpp": cpp, "hf": hf, "ct2": ct2, "sherpa": sherpa}  # sherpa is opt-in: --backends sherpa (see README)
 
 
 def base(b):
     return b.split("@")[0]  # "ct2@4.9.3": CTranslate2, expected to be installed at that version
 # Compute types each engine supports per device (cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only).
-COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
+COMPUTE = {"cpu": {"openvino": ["fp16", "int8"], "cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"], "sherpa": ["fp32", "int8"]},
            "cuda": {"ort": ["fp16"], "cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},
            "mps": {"hf": ["fp16"]}}  # Apple GPU (Metal Performance Shaders): PyTorch only
 
@@ -244,7 +269,7 @@ def available(b, device):
         return device == "cuda"
     if device == "cpu":
         return True
-    if b == "sherpa":
+    if b in ("sherpa", "openvino"):
         return False  # CPU only here
     if device == "mps":
         if b != "hf":
@@ -302,6 +327,9 @@ for d in ["cpu", "cuda", "mps"] if a.device == "all" else [a.device]:
                     if c == "int8" and not int8_ok(b, d):
                         print(f"skipping {b} {m} int8: not supported on this machine")  # Windows ARM64
                         continue
+                    if base(b) == "openvino" and m not in OV_REVISIONS:
+                        print(f"skipping OpenVINO {m}: no pinned export")
+                        continue
                     if base(b) == "sherpa" and not (HERE / f"models/sherpa-{m}/{m}-encoder{'.int8' if c == 'int8' else ''}.onnx").exists():
                         print(f"skipping sherpa {m} {c}: model file not found")  # e.g. large-v3 ships int8 only
                         continue
@@ -332,13 +360,14 @@ def report():
     hw = hardware()
     json.dump({"date": datetime.datetime.now().astimezone().isoformat(), "hardware": hw,
                "software": {**prev_software, "python": platform.python_version(), "whisper.cpp": whisper_cpp,
+                            **({p: version(p) for p in ("openvino", "openvino-genai")} if "openvino" in a.backends.split(",") else {}),
                             **({p: version(p) for p in ("onnxruntime-gpu", "optimum-onnx")} |
                                {"ort_transformers": version("transformers")} if a.backends == "ort" else
                                {p: version(p) for p in ("transformers", "torch")}),
                             "ctranslate2": sorted(set(prev_software.get("ctranslate2") or []) | ({version("ctranslate2")} if "ct2" in map(base, a.backends.split(",")) else set()))},
                "settings": vars(a), "results": [dict(zip(hdr, r)) for r in rows]},
               open(out_dir / "results.json", "w"), indent=2, default=str)
-    NAMES = {"ort": "ONNX Runtime", "cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
+    NAMES = {"openvino": "OpenVINO GenAI", "ort": "ONNX Runtime", "cpp": "whisper.cpp", "hf": "HF transformers", "ct2": "CTranslate2", "sherpa": "sherpa-onnx", "ct2new": "CTranslate2 (new build)"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
     for device, group, beam in dict.fromkeys((r[0], "int8" if r[1] == "int8" else "float", r[4]) for r in rows):  # one table per device, compute class and beam size (sherpa-onnx is greedy-only: beam 1)

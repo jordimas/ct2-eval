@@ -58,3 +58,13 @@ python -I summary.py results/results.json
 The FP16 backend uses Transformers generation with ONNX Runtime I/O binding.
 It checks the CUDA provider for each graph and disables session fallback.
 ONNX Runtime can still schedule individual operations such as shape calculations on CPU.
+
+## OpenVINO GenAI on CPU
+
+```sh
+uv run --with openvino-genai==2026.5.1.0 bench.py --device cpu --backends openvino --models medium --beams 1,5
+```
+
+The first run downloads pinned OpenVINO exports from Hugging Face for tiny, base, small, medium, large-v2, large-v3 or large-v3-turbo. FP16 and INT8 describe the exported weights. OpenVINO selects CPU kernels at runtime. Use `--compute int8` to run just the INT8 export.
+
+CI runs OpenVINO in a separate process on Linux, Windows x64 and macOS. Windows ARM lacks a compatible wheel. Each pipeline uses one stream and the requested thread count. Timing includes feature extraction and transcription of the same 30-second windows as CTranslate2, excluding model download, compilation and warm-up.
