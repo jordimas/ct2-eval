@@ -1,15 +1,16 @@
 """Alternate the variants, each in a fresh process, and print the medians.
 
 base: master. flip: transposed products, no cache (unchanged Ruy). stock: transposed and cached in Ruy's fixed
-256 MB (unchanged Ruy). patched: transposed and cached with the Ruy change (4096 MB budget).
+256 MB (unchanged Ruy). pool: transposed and cached in several
+Ruy contexts (unchanged Ruy). patched: transposed and cached with the Ruy change (4096 MB budget).
 """
 import json, os, statistics, subprocess, sys
 
 root = os.getcwd()
-ROUNDS = 3
+ROUNDS = int(os.environ.get("ROUNDS", "3"))
 
 
-VARIANTS = {"base": ("baseline", None), "flip": ("stock", "0"), "stock": ("stock", None), "patched": ("patched", None)}
+VARIANTS = {"base": ("baseline", None), "flip": ("stock", "0"), "stock": ("stock", None), "pool": ("pool", None), "patched": ("patched", None)}
 
 
 def measure(variant, model, workload, threads):

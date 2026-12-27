@@ -1,0 +1,249 @@
+--- a/src/cpu/backend.cc
++++ b/src/cpu/backend.cc
+@@ -1,7 +1,10 @@
+ #include "backend.h"
+ 
+ #include <atomic>
+-#include <unordered_set>
++#include <algorithm>
++#include <memory>
++#include <unordered_map>
++#include <vector>
+ 
+ #include "ctranslate2/utils.h"
+ #include "cpu_info.h"
+@@ -162,41 +165,67 @@
+       return constant_gemm_weight;
+     }
+ 
+-    bool use_ruy_weight_cache(const void* weight, dim_t bytes) {
+-      if (!constant_gemm_weight)
+-        return false;
+-
+-      static const dim_t budget = [] {
+-        const std::string value = read_string_from_env("CT2_RUY_WEIGHT_CACHE_MB");
+-        return static_cast<dim_t>(value.empty() ? 4096 : std::stoll(value)) << 20;
+-      }();
+-      // Weights admitted in the cache of this thread. Weights over the budget are
+-      // never admitted: evicting instead would make layers that run in turn miss
+-      // on every call.
+-      static thread_local std::unordered_set<const void*> cached;
++    static dim_t read_megabytes(const char* name, dim_t default_value) {
++      const std::string value = read_string_from_env(name);
++      return (value.empty() ? default_value : static_cast<dim_t>(std::stoll(value))) << 20;
++    }
++
++    dim_t max_ruy_cached_weight_bytes() {
++      // Ruy evicts above 256 MB: leave room for the padding and sums of the packed format.
++      static const dim_t value = std::min(read_megabytes("CT2_RUY_CACHE_CONTEXT_MB", 240),
++                                          dim_t(240) << 20);
++      return value;
++    }
++
++    ruy::Context *get_ruy_cache_context(const void* weight, dim_t bytes) {
++      if (!constant_gemm_weight || bytes > max_ruy_cached_weight_bytes())
++        return nullptr;
++
++      static const dim_t budget = read_megabytes("CT2_RUY_WEIGHT_CACHE_MB", 4096);
++      struct CacheContext {
++        ruy::Context context;
++        dim_t bytes = 0;
++      };
++      static thread_local std::vector<std::unique_ptr<CacheContext>> contexts;
++      static thread_local std::unordered_map<const void*, CacheContext*> cached;
+       static thread_local dim_t cached_bytes = 0;
+       static thread_local uint64_t epoch = 0;
+-      static thread_local const ruy::Context* configured = nullptr;
+ 
+-      ruy::Context* context = get_ruy_context();
+       const uint64_t current_epoch = gemm_weight_epoch.load();
+-      if (configured != context || epoch != current_epoch) {
+-        // Also clears the cache. The limit leaves room for the padding and sums
+-        // of the packed format, so that Ruy does not evict admitted weights.
+-        context->set_max_prepacked_cache_bytes(2 * budget);
++      if (epoch != current_epoch) {
++        for (auto& entry : contexts) {
++          entry->context.ClearPrepackedCache();
++          entry->bytes = 0;
++        }
+         cached.clear();
+         cached_bytes = 0;
+-        configured = context;
+         epoch = current_epoch;
+       }
+ 
+-      if (cached.count(weight))
+-        return true;
+-      if (bytes > budget - cached_bytes)
+-        return false;
+-      cached.insert(weight);
+-      cached_bytes += bytes;
+-      return true;
++      CacheContext* owner = nullptr;
++      const auto it = cached.find(weight);
++      if (it != cached.end()) {
++        owner = it->second;
++      } else {
++        if (bytes > budget - cached_bytes)
++          return nullptr;
++        for (auto& entry : contexts) {
++          if (bytes <= max_ruy_cached_weight_bytes() - entry->bytes) {
++            owner = entry.get();
++            break;
++          }
++        }
++        if (!owner) {
++          contexts.emplace_back(new CacheContext());
++          owner = contexts.back().get();
++        }
++        owner->bytes += bytes;
++        cached_bytes += bytes;
++        cached.emplace(weight, owner);
++      }
++
++      owner->context.set_max_num_threads(get_ruy_context()->max_num_threads());
++      return &owner->context;
+     }
+ #endif
+ 
+--- a/src/cpu/backend.h
++++ b/src/cpu/backend.h
+@@ -56,10 +56,15 @@
+     // Returns true if the calling thread is in an enabled ConstantGemmWeightScope.
+     bool is_constant_gemm_weight();
+ 
+-    // Returns true if the calling thread may keep a packed copy of this weight in
+-    // its Ruy context, i.e. we are in a ConstantGemmWeightScope and the weight
+-    // fits in the cache budget (CT2_RUY_WEIGHT_CACHE_MB).
+-    bool use_ruy_weight_cache(const void* weight, dim_t bytes);
++    // Ruy limits the cache of a context to 256 MB, so weights are spread over
++    // several contexts. Returns the context that keeps a packed copy of this
++    // weight, or nullptr if it should not be cached, i.e. we are not in a
++    // ConstantGemmWeightScope or the weights of this thread exceed
++    // CT2_RUY_WEIGHT_CACHE_MB.
++    ruy::Context *get_ruy_cache_context(const void* weight, dim_t bytes);
++
++    // Largest weight that a single context can cache. Larger ones must be split.
++    dim_t max_ruy_cached_weight_bytes();
+ #endif
+ 
+   }
+--- a/src/cpu/primitives.cc
++++ b/src/cpu/primitives.cc
+@@ -1087,7 +1087,6 @@
+ 
+       ruy::Context *context = cpu::get_ruy_context();
+       const bool constant_b = cpu::is_constant_gemm_weight();
+-      const bool cache_b = constant_b && cpu::use_ruy_weight_cache(b, k * n);
+ 
+       int32_t *tmp_c = nullptr;
+ 
+@@ -1103,30 +1102,43 @@
+         // a dedicated Ruy kernel: it is much faster than the generic one, which
+         // is only worth it from a few columns.
+         const dim_t columns = m < 4 && !transpose_a ? 1 : m;
+-        for (dim_t i = 0; i < m; i += columns) {
+-          ruy::Matrix<std::int8_t> lhs;
+-          ruy::MakeSimpleLayout(n, k,
+-                                transpose_b ? ruy::Order::kRowMajor : ruy::Order::kColMajor,
+-                                lhs.mutable_layout());
+-          lhs.set_data(b);
+-          if (cache_b)
+-            lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
+-
+-          // With transpose_a, A is stored as k x m in row major order.
+-          ruy::Matrix<std::int8_t> rhs;
+-          if (transpose_a) {
+-            ruy::MakeSimpleLayout(k, m, ruy::Order::kRowMajor, rhs.mutable_layout());
+-            rhs.set_data(a);
+-          } else {
+-            ruy::MakeSimpleLayout(k, columns, ruy::Order::kColMajor, rhs.mutable_layout());
+-            rhs.set_data(a + i * k);
+-          }
+-
+-          ruy::Matrix<std::int32_t> dst;
+-          ruy::MakeSimpleLayout(n, columns, ruy::Order::kColMajor, dst.mutable_layout());
+-          dst.set_data(c + i * n);
++        // Weights too large for one cache are split by rows of B^T, which are
++        // contiguous when B is stored as n x k.
++        const dim_t max_bytes = cpu::max_ruy_cached_weight_bytes();
++        const dim_t chunk = (transpose_b && k * n > max_bytes
++                             ? std::max<dim_t>(max_bytes / k / 8 * 8, 8)
++                             : n);
++        for (dim_t first = 0; first < n; first += chunk) {
++          const dim_t rows = std::min(chunk, n - first);
++          const int8_t* weight = b + first * (transpose_b ? k : 1);
++          ruy::Context* cache_context = cpu::get_ruy_cache_context(weight, rows * k);
++
++          for (dim_t i = 0; i < m; i += columns) {
++            ruy::Matrix<std::int8_t> lhs;
++            ruy::MakeSimpleLayout(rows, k,
++                                  transpose_b ? ruy::Order::kRowMajor : ruy::Order::kColMajor,
++                                  lhs.mutable_layout());
++            lhs.set_data(weight);
++            if (cache_context)
++              lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
++
++            // With transpose_a, A is stored as k x m in row major order.
++            ruy::Matrix<std::int8_t> rhs;
++            if (transpose_a) {
++              ruy::MakeSimpleLayout(k, m, ruy::Order::kRowMajor, rhs.mutable_layout());
++              rhs.set_data(a);
++            } else {
++              ruy::MakeSimpleLayout(k, columns, ruy::Order::kColMajor, rhs.mutable_layout());
++              rhs.set_data(a + i * k);
++            }
++
++            ruy::Matrix<std::int32_t> dst;
++            ruy::MakeSimpleLayout(rows, columns, ruy::Order::kColMajor, dst.mutable_layout());
++            dst.mutable_layout()->set_stride(n);
++            dst.set_data(c + i * n + first);
+ 
+-          ruy::Mul(lhs, rhs, mul_params, context, &dst);
++            ruy::Mul(lhs, rhs, mul_params, cache_context ? cache_context : context, &dst);
++          }
+         }
+       } else {
+         const ruy::Order order_a = transpose_a ? ruy::Order::kColMajor : ruy::Order::kRowMajor;
+--- a/tests/ops_test.cc
++++ b/tests/ops_test.cc
+@@ -317,6 +317,39 @@
+   }
+ }
+ 
++TEST(OpTest, GemmInt8LargeConstantWeight) {
++  if (!cpu::has_gemm_backend(ComputeType::INT8))
++    GTEST_SKIP();
++  const dim_t k = 1027;
++  const dim_t n = 2051;
++  std::mt19937 generator(1);
++  std::uniform_int_distribution<int> distribution(-127, 127);
++  auto fill = [&](StorageView& x) {
++    for (dim_t i = 0; i < x.size(); ++i)
++      x.data<int8_t>()[i] = static_cast<int8_t>(distribution(generator));
++  };
++  const ops::Gemm gemm(1, 0, false, true);
++  StorageView b({n, k}, DataType::INT8);
++
++  // The second iteration rewrites the weight at the same address.
++  for (int weight = 0; weight < 2; ++weight) {
++    fill(b);
++    cpu::invalidate_gemm_weight_cache();
++    for (const dim_t m : {1, 3, 4, 9}) {
++      StorageView a({m, k}, DataType::INT8);
++      fill(a);
++      StorageView expected(DataType::INT32);
++      gemm(a, b, expected);
++      for (int call = 0; call < 2; ++call) {
++        StorageView c(DataType::INT32);
++        const cpu::ConstantGemmWeightScope scope(true);
++        gemm(a, b, c);
++        expect_storage_eq(c, expected);
++      }
++    }
++  }
++}
++
+ TEST(OpTest, GemmInt16) {
+   if (!mayiuse_int16(Device::CPU))
+     return;
