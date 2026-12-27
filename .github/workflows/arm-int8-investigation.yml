@@ -3,8 +3,6 @@ name: arm-int8-investigation
 # Why is CTranslate2 int8 slower than llama.cpp on ARM? Builds CTranslate2 as the wheels do, with and without
 # keeping Ruy's packed weights, profiles decoding, and runs llama.cpp with and without i8mm on the same machine.
 on:
-  push:
-    branches: [arm-int8-investigation]
   workflow_dispatch:
 
 env:
@@ -98,7 +96,7 @@ jobs:
           sudo sysctl -w kernel.perf_event_paranoid=-1
           for v in baseline cached; do
             LD_LIBRARY_PATH="$PWD/install-$v/lib" "$perf" record -e cpu-clock -o "$v.perf" -- venv/bin/python investigations/arm-int8/bench.py model "$v" 2 >/dev/null
-            { echo "### perf $v (2 threads)"; echo '```'; "$perf" report -i "$v.perf" --no-children --sort dso,sym 2>/dev/null | grep -v '^#' | grep . | head -25 | cut -c1-220; echo '```'; } | tee -a perf.md
+            { echo "### perf $v (2 threads)"; echo '```'; "$perf" report -i "$v.perf" --no-children --sort dso,sym 2>/dev/null | grep -v '^#' | grep . | head -25 | cut -c1-220 || true; echo '```'; } | tee -a perf.md
           done
 
       - name: llama.cpp with and without i8mm

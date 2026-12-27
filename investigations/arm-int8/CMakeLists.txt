@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(gemv C CXX ASM)
+set(CMAKE_CXX_STANDARD 17)
+add_subdirectory(${RUY_DIR} ruy EXCLUDE_FROM_ALL)
+add_executable(gemv gemv.cc)
+target_link_libraries(gemv ruy)

@@ -1,0 +1,31 @@
+name: arm-int8-gemv
+
+# Is Ruy slow for the one-row products of decoding? Int8 GEMM microbenchmark for small m.
+on:
+  push:
+    branches: [arm-int8-investigation]
+  workflow_dispatch:
+
+jobs:
+  gemv:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: OpenNMT/CTranslate2
+          ref: v4.9.5
+          path: ct2
+          submodules: recursive
+      - name: Build and run
+        run: |
+          # The cache must hold a whole weight matrix (the largest here is 168 MB, under the 256 MB default).
+          cmake -S investigations/arm-int8 -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DRUY_DIR="$PWD/ct2/third_party/ruy"
+          cmake --build build -j 4 --target gemv
+          ./build/gemv | tee gemv.md
+          cat gemv.md >> "$GITHUB_STEP_SUMMARY"
