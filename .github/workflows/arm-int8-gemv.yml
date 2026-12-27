@@ -2,8 +2,6 @@ name: arm-int8-gemv
 
 # Is Ruy slow for the one-row products of decoding? Int8 GEMM microbenchmark for small m.
 on:
-  push:
-    branches: [arm-int8-investigation]
   workflow_dispatch:
 
 jobs:

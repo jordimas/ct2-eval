@@ -1,0 +1,102 @@
+diff --git a/ruy/context.cc b/ruy/context.cc
+index ec651f9..b5fea45 100644
+--- a/ruy/context.cc
++++ b/ruy/context.cc
+@@ -54,6 +54,10 @@ void Context::set_num_threads_strategy(NumThreadsStrategy strategy) {
+ 
+ void Context::ClearPrepackedCache() { mutable_ctx()->ClearPrepackedCache(); }
+ 
++void Context::set_max_prepacked_cache_bytes(std::ptrdiff_t value) {
++  mutable_ctx()->set_max_prepacked_cache_bytes(value);
++}
++
+ bool Context::performance_advisory(PerformanceAdvisory advisory) const {
+   return ctx().performance_advisory(advisory);
+ }
+diff --git a/ruy/context.h b/ruy/context.h
+index 16f40e7..45684db 100644
+--- a/ruy/context.h
++++ b/ruy/context.h
+@@ -18,6 +18,8 @@ limitations under the License.
+ #ifndef RUY_RUY_CONTEXT_H_
+ #define RUY_RUY_CONTEXT_H_
+ 
++#include <cstddef>
++
+ #include <cstdint>
+ 
+ namespace ruy {
+@@ -84,6 +86,10 @@ class Context final {
+   // pre-packed matrix data. This function clears that cache.
+   void ClearPrepackedCache();
+ 
++  // Sets the size above which the prepacked cache evicts its least recently
++  // used entries. This also clears the cache.
++  void set_max_prepacked_cache_bytes(std::ptrdiff_t value);
++
+   // Override auto-detection of supported code paths.
+   //
+   // Passing `paths == Path::kNone` means reverting to the default behavior.
+diff --git a/ruy/ctx.cc b/ruy/ctx.cc
+index 5d6afd4..9469f93 100644
+--- a/ruy/ctx.cc
++++ b/ruy/ctx.cc
+@@ -206,7 +206,8 @@ Allocator* Ctx::GetMainAllocator() {
+ 
+ PrepackedCache* Ctx::GetPrepackedCache() {
+   if (!impl().prepacked_cache_) {
+-    mutable_impl()->prepacked_cache_.reset(new PrepackedCache);
++    mutable_impl()->prepacked_cache_.reset(
++        new PrepackedCache(impl().max_prepacked_cache_bytes_));
+   }
+   return impl().prepacked_cache_.get();
+ }
+@@ -220,4 +221,9 @@ Tuning Ctx::GetMainThreadTuning() {
+ 
+ void Ctx::ClearPrepackedCache() { mutable_impl()->prepacked_cache_ = nullptr; }
+ 
++void Ctx::set_max_prepacked_cache_bytes(std::ptrdiff_t value) {
++  mutable_impl()->max_prepacked_cache_bytes_ = value;
++  ClearPrepackedCache();
++}
++
+ }  // namespace ruy
+diff --git a/ruy/ctx.h b/ruy/ctx.h
+index f576a90..aa53e20 100644
+--- a/ruy/ctx.h
++++ b/ruy/ctx.h
+@@ -82,6 +82,7 @@ class Ctx /* not final, subclassed by CtxImpl */ {
+   PrepackedCache* GetPrepackedCache();
+   Tuning GetMainThreadTuning();
+   void ClearPrepackedCache();
++  void set_max_prepacked_cache_bytes(std::ptrdiff_t value);
+ 
+  private:
+   // Downcast helpers.
+diff --git a/ruy/ctx_impl.h b/ruy/ctx_impl.h
+index be64553..720f1b1 100644
+--- a/ruy/ctx_impl.h
++++ b/ruy/ctx_impl.h
+@@ -64,6 +64,8 @@ class CtxImpl final : public Ctx {
+   Tuning explicit_tuning_ = Tuning::kAuto;
+   ThreadPool thread_pool_;
+   int max_num_threads_ = 1;
++  std::ptrdiff_t max_prepacked_cache_bytes_ =
++      PrepackedCache::kDefaultMaxBuffersBytes;
+   NumThreadsStrategy num_threads_strategy_ = NumThreadsStrategy::kDefault;
+   // Allocator for main thread work before invoking the threadpool.
+   // Our simple Allocator does not allow reserving/allocating more blocks
+diff --git a/ruy/prepacked_cache.h b/ruy/prepacked_cache.h
+index c58593e..22fc985 100644
+--- a/ruy/prepacked_cache.h
++++ b/ruy/prepacked_cache.h
+@@ -95,7 +95,8 @@ class PrepackedCache final {
+     Timestamp timestamp;
+   };
+ 
+-  explicit PrepackedCache(int max_buffers_bytes = kDefaultMaxBuffersBytes)
++  explicit PrepackedCache(
++      std::ptrdiff_t max_buffers_bytes = kDefaultMaxBuffersBytes)
+       : max_buffers_bytes_(max_buffers_bytes) {}
+ 
+   ~PrepackedCache();
