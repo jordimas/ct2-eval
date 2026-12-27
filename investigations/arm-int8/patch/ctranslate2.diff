@@ -11,7 +11,7 @@ index e8ceac74..d1aa0bc0 100644
      private:
        bool _packed_weight;
 diff --git a/src/cpu/backend.cc b/src/cpu/backend.cc
-index 69719705..5f0967f0 100644
+index 69719705..c547390c 100644
 --- a/src/cpu/backend.cc
 +++ b/src/cpu/backend.cc
 @@ -1,5 +1,8 @@
@@ -23,7 +23,7 @@ index 69719705..5f0967f0 100644
  #include "ctranslate2/utils.h"
  #include "cpu_info.h"
  #include "env.h"
-@@ -137,5 +140,61 @@ namespace ctranslate2 {
+@@ -137,5 +140,65 @@ namespace ctranslate2 {
      }
  #  endif
  #endif
@@ -45,6 +45,10 @@ index 69719705..5f0967f0 100644
 +    }
 +
 +#ifdef CT2_WITH_RUY
++    bool is_constant_gemm_weight() {
++      return constant_gemm_weight;
++    }
++
 +    bool use_ruy_weight_cache(const void* weight, dim_t bytes) {
 +      if (!constant_gemm_weight)
 +        return false;
@@ -86,10 +90,10 @@ index 69719705..5f0967f0 100644
    }
  }
 diff --git a/src/cpu/backend.h b/src/cpu/backend.h
-index 5283a68d..3afb2350 100644
+index 5283a68d..af97cc32 100644
 --- a/src/cpu/backend.h
 +++ b/src/cpu/backend.h
-@@ -37,5 +37,27 @@ namespace ctranslate2 {
+@@ -37,5 +37,30 @@ namespace ctranslate2 {
  #  endif
  #endif
  
@@ -109,6 +113,9 @@ index 5283a68d..3afb2350 100644
 +    void invalidate_gemm_weight_cache();
 +
 +#ifdef CT2_WITH_RUY
++    // Returns true if the calling thread is in an enabled ConstantGemmWeightScope.
++    bool is_constant_gemm_weight();
++
 +    // Returns true if the calling thread may keep a packed copy of this weight in
 +    // its Ruy context, i.e. we are in a ConstantGemmWeightScope and the weight
 +    // fits in the cache budget (CT2_RUY_WEIGHT_CACHE_MB).
@@ -118,10 +125,10 @@ index 5283a68d..3afb2350 100644
    }
  }
 diff --git a/src/cpu/primitives.cc b/src/cpu/primitives.cc
-index 07554360..972fdf2d 100644
+index 07554360..bde474ab 100644
 --- a/src/cpu/primitives.cc
 +++ b/src/cpu/primitives.cc
-@@ -1086,21 +1086,7 @@ namespace ctranslate2 {
+@@ -1086,21 +1086,8 @@ namespace ctranslate2 {
          throw std::invalid_argument("Ruy GEMM does not support custom leading dimensions");
  
        ruy::Context *context = cpu::get_ruy_context();
@@ -140,18 +147,19 @@ index 07554360..972fdf2d 100644
 -      ruy::Matrix<std::int32_t> dst;
 -      ruy::MakeSimpleLayout(m, n, ruy::Order::kRowMajor, dst.mutable_layout());
 -      dst.set_data(c);
-+      const bool cache_b = cpu::use_ruy_weight_cache(b, k * n);
++      const bool constant_b = cpu::is_constant_gemm_weight();
++      const bool cache_b = constant_b && cpu::use_ruy_weight_cache(b, k * n);
  
        int32_t *tmp_c = nullptr;
  
-@@ -1110,7 +1096,54 @@ namespace ctranslate2 {
+@@ -1110,7 +1097,55 @@ namespace ctranslate2 {
        }
  
        ruy::MulParams<std::int32_t, std::int32_t> mul_params;
 -      ruy::Mul(lhs, rhs, mul_params, context, &dst);
-+      if (cache_b) {
++      if (constant_b) {
 +        // Compute C^T = B^T * A^T, which has the memory layout of C. B is then the
-+        // LHS, whose packed form is kept for any m, and a single column of C uses
++        // LHS, whose packed form can be kept for any m, and a single column of C uses
 +        // a dedicated Ruy kernel: it is much faster than the generic one, which
 +        // is only worth it from a few columns.
 +        const dim_t columns = m < 4 && !transpose_a ? 1 : m;
@@ -161,7 +169,8 @@ index 07554360..972fdf2d 100644
 +                                transpose_b ? ruy::Order::kRowMajor : ruy::Order::kColMajor,
 +                                lhs.mutable_layout());
 +          lhs.set_data(b);
-+          lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
++          if (cache_b)
++            lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
 +
 +          // With transpose_a, A is stored as k x m in row major order.
 +          ruy::Matrix<std::int8_t> rhs;

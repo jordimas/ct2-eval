@@ -50,7 +50,7 @@ jobs:
           make -j"$(nproc)" TARGET=ARMV8 NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1 >/dev/null
           sudo make install NO_SHARED=1 >/dev/null
 
-      - name: Build baseline and candidate
+      - name: Build baseline, stock-Ruy and patched-Ruy variants
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             opts="-DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH=/opt/OpenBLAS -DWITH_OPENBLAS=ON"
@@ -67,11 +67,15 @@ jobs:
           . venv/bin/activate
           (cd ct2/python && CTRANSLATE2_ROOT="$GITHUB_WORKSPACE/install-baseline" uv pip install --no-deps --no-build-isolation .)
           git -C ct2 apply ../investigations/arm-int8/patch/ctranslate2.diff
+          git -C ct2 apply ../investigations/arm-int8/patch/stock-ruy.diff
+          build stock -DBUILD_TESTS=ON
+          git -C ct2 apply -R ../investigations/arm-int8/patch/stock-ruy.diff
           git -C ct2/third_party/ruy apply ../../../investigations/arm-int8/patch/ruy.diff
-          build candidate -DBUILD_TESTS=ON
+          build patched -DBUILD_TESTS=ON
 
-      - name: C++ tests (candidate)
-        run: build-candidate/tests/ctranslate2_test ct2/tests/data | tail -40
+      - name: C++ tests
+        run: |
+          for v in stock patched; do echo "== $v"; "build-$v/tests/ctranslate2_test" ct2/tests/data | tail -40; done
 
       - name: Benchmark
         run: |

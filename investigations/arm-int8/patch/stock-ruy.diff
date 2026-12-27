@@ -1,0 +1,23 @@
+--- a/src/cpu/backend.cc
++++ b/src/cpu/backend.cc
+@@ -168,7 +168,8 @@
+ 
+       static const dim_t budget = [] {
+         const std::string value = read_string_from_env("CT2_RUY_WEIGHT_CACHE_MB");
+-        return static_cast<dim_t>(value.empty() ? 4096 : std::stoll(value)) << 20;
++        // The Ruy cache is limited to 256 MB.
++        return std::min<dim_t>(value.empty() ? 240 : std::stoll(value), 240) << 20;
+       }();
+       // Weights admitted in the cache of this thread. Weights over the budget are
+       // never admitted: evicting instead would make layers that run in turn miss
+@@ -181,9 +182,7 @@
+       ruy::Context* context = get_ruy_context();
+       const uint64_t current_epoch = gemm_weight_epoch.load();
+       if (configured != context || epoch != current_epoch) {
+-        // Also clears the cache. The limit leaves room for the padding and sums
+-        // of the packed format, so that Ruy does not evict admitted weights.
+-        context->set_max_prepacked_cache_bytes(2 * budget);
++        context->ClearPrepackedCache();
+         cached.clear();
+         cached_bytes = 0;
+         configured = context;
