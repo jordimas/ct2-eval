@@ -40,7 +40,7 @@ static double ms(F f) {
 int main() {
   std::mt19937 rng(1);
   ruy::Context ctx;
-  std::printf("| k x n | m | ruy, repack each call (ms) | ruy, cached weights (ms) | sdot loop (ms) | same result |\n|---|---|---|---|---|---|\n");
+  std::printf("| k x n | m | ruy, repack each call (ms) | ruy, cached weights (ms) | sdot loop (ms) | ruy transposed, cached (ms) | same result |\n|---|---|---|---|---|---|---|\n");
   for (const auto& kn : {std::pair<int, int>{1152, 4608}, {4608, 1152}, {640, 262144}}) {
     const int k = kn.first, n = kn.second;
     std::vector<int8_t> w(static_cast<size_t>(k) * n);
@@ -65,7 +65,28 @@ int main() {
       const double repack = ms([&] { ruy_mul(ruy::CachePolicy::kNeverCache); });
       const double cached = ms([&] { ruy_mul(ruy::CachePolicy::kAlwaysCache); });
       const double plain = ms([&] { sdot_gemm(a.data(), w.data(), ref.data(), m, k, n); });
-      std::printf("| %d x %d | %d | %.3f | %.3f | %.3f | %s |\n", k, n, m, repack, cached, plain, c == ref ? "yes" : "NO");
+      // Only for m = 1: (1 x k)(k x n) holds the same numbers as (n x k)(k x 1), which has one destination column.
+      double flipped = 0;
+      bool flipped_ok = true;
+      if (m == 1) {
+        std::vector<int32_t> t(n);
+        flipped = ms([&] {
+          ruy::Matrix<int8_t> lhs, rhs;
+          ruy::Matrix<int32_t> dst;
+          ruy::MakeSimpleLayout(n, k, ruy::Order::kRowMajor, lhs.mutable_layout());
+          lhs.set_data(w.data());
+          lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
+          ruy::MakeSimpleLayout(k, 1, ruy::Order::kColMajor, rhs.mutable_layout());
+          rhs.set_data(a.data());
+          ruy::MakeSimpleLayout(n, 1, ruy::Order::kColMajor, dst.mutable_layout());
+          dst.set_data(t.data());
+          ruy::MulParams<int32_t, int32_t> params;
+          ruy::Mul(lhs, rhs, params, &ctx, &dst);
+        });
+        flipped_ok = t == ref;
+        ctx.ClearPrepackedCache();
+      }
+      std::printf("| %d x %d | %d | %.3f | %.3f | %.3f | %.3f | %s |\n", k, n, m, repack, cached, plain, flipped, c == ref && flipped_ok ? "yes" : "NO");
       std::fflush(stdout);
     }
   }
