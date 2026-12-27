@@ -188,7 +188,33 @@ def cpp(name, device, threads, compute):
     return gen
 
 
-BACKENDS = {"cpp": cpp, "hf": hf, "ct2": ct2}
+def tiny(name, device, threads, compute):
+    import transformers
+    hf_id, rev = MODEL[name]
+    tok = transformers.AutoTokenizer.from_pretrained(hf_id, revision=rev)
+    size = {"gemma-3-270m": "270m", "gemma-3-1b-it": "1B"}[name]
+    stop = [tok.eos_token_id]
+    if name.endswith("-it"):
+        stop.append(106)  # <end_of_turn>
+    if a.task == "translate":
+        stop = STOP
+
+    def gen(prompts, max_new):
+        out, ntok, secs = [], 0, 0.0
+        cmd = [HERE / "tiny-gemma/build/bench", HERE / f"models/tiny-{name}.bin", size,
+               str(max_new), *map(str, stop)]
+        for prompt in prompts:
+            result = subprocess.run(cmd, input=" ".join(map(str, tok.encode(prompt))),
+                                    text=True, stdout=subprocess.PIPE, check=True)
+            *tokens, elapsed = result.stdout.split()
+            out.append(tok.decode(list(map(int, tokens)), skip_special_tokens=True))
+            ntok += len(tokens)
+            secs += float(elapsed)
+        return out, ntok, secs
+    return gen
+
+
+BACKENDS = {"tiny-gemma": tiny, "cpp": cpp, "hf": hf, "ct2": ct2}
 
 
 def base(b):
@@ -196,12 +222,14 @@ def base(b):
 
 
 # cpp "fp16" = ggml f16 weights, "int8" = q8_0; hf int8 = torch dynamic quantization, CPU only
-COMPUTE = {"cpu": {"cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]},
+COMPUTE = {"cpu": {"tiny-gemma": ["int8"], "cpp": ["fp16", "int8"], "hf": ["fp32", "int8"], "ct2": ["fp32", "int8"]},
            "cuda": {"cpp": ["fp16", "int8"], "hf": ["fp16"], "ct2": ["fp16", "int8"]},
            "mps": {"hf": ["fp16"]}}  # Apple GPU: PyTorch only
 
 
 def available(b, device):
+    if b == "tiny-gemma":
+        return device == "cpu" and platform.machine().lower() in ("x86_64", "amd64")
     if device == "cpu":
         return True
     if device == "mps":
@@ -258,14 +286,20 @@ hw = hardware()
 prev = json.loads((out_dir / "results.json").read_text()) if (out_dir / "results.json").exists() else {}  # resume: a later pass (e.g. another CTranslate2 build) adds to earlier results
 rows = [tuple(r) + (None,) * (12 - len(r)) for r in prev.get("rows", [])]  # older files have no avg_tokens
 avg_tokens = lambda v: "" if v is None else f"{v:.1f}"
-done = {(r[0], r[1], r[3], r[2]) for r in rows}
-plan = [p for p in plan if p not in done]
+
+
+def threads_for(b):
+    return 1 if b == "tiny-gemma" else a.threads
+
+
+done = {(r[0], r[1], r[3], r[2], r[11] or a.threads) for r in rows}
+plan = [p for p in plan if (*p, threads_for(p[3])) not in done]
 # row: (device, compute, engine, model, avg_s, std_s, tokens/s, f1, rss_mb, rss_std_mb, avg_tokens, threads)
 
 
 def wins(r, i, n):
-    """Is r the best of its peers on column i? Peers: same device, compute type and model (at least 2 needed); higher is better for tokens/s and F1, lower for time."""
-    ps = [x for x in rows if (x[0], x[1], x[3]) == (r[0], r[1], r[3])]
+    """Is r the best of its peers on column i? Peers: same device, compute type, thread count and model (at least 2 needed); higher is better for tokens/s and F1, lower for time."""
+    ps = [x for x in rows if (x[0], x[1], x[3], x[11]) == (r[0], r[1], r[3], r[11])]
     return len(ps) > 1 and round(r[i], n) == (max if i in (6, 7) else min)(round(x[i], n) for x in ps)
 
 
@@ -273,14 +307,17 @@ def report():
     vers = {"transformers": version("transformers"), "torch": version("torch"), "llama.cpp": sh(f"{llama_completion()} --version 2>&1 | grep -m1 -i version") or "unknown"}
     vers = {**prev.get("versions", {}), **vers}
     for b in a.backends.split(","):
+        if b == "tiny-gemma":
+            vers[b] = sh("git -C tiny-gemma rev-parse HEAD")
         if base(b) == "ct2":
             tag = b.split("@")[1] if "@" in b else ""
             vers["ctranslate2" + (f"@{tag}" if tag and not tag[0].isdigit() else "")] = version("ctranslate2")
+    counts = {r[11] for r in rows}
     (out_dir / "results.json").write_text(json.dumps({
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "hardware": hw, "versions": vers,
-        "settings": {"task": a.task, "threads": a.threads, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
+        "settings": {"task": a.task, "threads": next(iter(counts)) if len(counts) == 1 else None, "runs": a.runs, "prompts": a.prompts, "max_new": a.max_new},
         "columns": ["device", "compute", "engine", "model", "avg_s", "std_s", "tokens_per_s", METRIC.lower(), "rss_mb", "rss_std_mb", "avg_tokens", "threads"], "rows": rows}, indent=1))
-    NAMES = {"cpp": "llama.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
+    NAMES = {"tiny-gemma": "tiny-gemma", "cpp": "llama.cpp", "hf": "HF transformers", "ct2": "CTranslate2"}
     name = lambda e: f"{NAMES[base(e)]} {e.split('@')[1]}" if "@" in e else NAMES[e]
     sections = ""
     for device in dict.fromkeys(r[0] for r in rows):
@@ -299,7 +336,7 @@ def report():
     (out_dir / "results.html").write_text(f"""<!doctype html><meta charset=utf-8><title>Gemma benchmark ({a.task})</title>
     <meta name=color-scheme content='light dark'><style>body{{font:14px sans-serif;margin:2em}}table{{border-collapse:collapse;margin-bottom:2em}}td,th{{border:1px solid #ccc;padding:4px 10px;text-align:right}}td.win{{background:rgba(46,160,67,.35)}}td.acc{{background:rgba(88,166,255,.35)}}</style>
     <h1>Gemma benchmark: {a.task}</h1><p>{html.escape(f"{hw['cpu']} ({hw['cores']} cores), GPU: {', '.join(hw['gpu']) or 'none'}, {hw['os']}")}<br>
-    threads={a.threads} runs={a.runs} prompts={a.prompts} max new tokens={a.max_new}</p>{sections}""")
+    runs={a.runs} prompts={a.prompts} max new tokens={a.max_new}</p>{sections}""")
 
 
 import transformers
@@ -310,17 +347,19 @@ for model in a.models.split(","):
 total = len(rows) + len(plan)
 for device, compute, model, b in plan:
     print(f"loading {b} {model} {compute} on {device}...", flush=True)
-    run = BACKENDS[base(b)](model, device, a.threads, compute)
+    threads = threads_for(b)
+    run = BACKENDS[base(b)](model, device, threads, compute)
     prompts = [p for p, _ in data[model]]
     run(prompts[:2], a.max_new)  # warm-up
-    runs, mems = zip(*[with_rss(lambda: run(prompts, a.max_new), base(b) == "cpp") for _ in range(a.runs)])
+    runs, mems = zip(*[with_rss(lambda: run(prompts, a.max_new), base(b) in ("cpp", "tiny-gemma")) for _ in range(a.runs)])
     times = [t for _, _, t in runs]
     avg, std = statistics.mean(times), (statistics.stdev(times) if len(times) > 1 else 0.0)
     texts, ntok, _ = runs[0]
     score = 100 * statistics.mean(f1(t, g) for t, (_, g) in zip(texts, data[model])) if a.task == "squad" else bleu(texts, [g for _, g in data[model]])
-    (out_dir / f"{device}-{compute}-{b}-{model}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n", encoding="utf-8")
+    suffix = "-1t" if threads == 1 else ""
+    (out_dir / f"{device}-{compute}-{b}-{model}{suffix}.txt").write_text("\n".join(t.strip().replace("\n", " ") for t in texts) + "\n", encoding="utf-8")
     rss, rss_std = statistics.mean(mems), (statistics.stdev(mems) if len(mems) > 1 else 0.0)
-    rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std, ntok / len(prompts), a.threads))  # avg_tokens: generated tokens per prompt, since tokens/s depends on it
+    rows.append((device, compute, b, model, avg, std, ntok / avg, score, rss, rss_std, ntok / len(prompts), threads))  # avg_tokens: generated tokens per prompt, since tokens/s depends on it
     print(f"[{len(rows)}/{total}] {device} {compute} {b} {model}: {avg:.2f}±{std:.2f}s {rows[-1][6]:.1f} tok/s {METRIC} {score:.1f} RSS {rss:.0f}±{rss_std:.0f}MB", flush=True)
     del run
     gc.collect()

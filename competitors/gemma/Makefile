@@ -30,7 +30,7 @@ ENV_hip      = HIPCXX=$(shell hipconfig -l)/clang HIP_PATH=$(shell hipconfig -R)
 .DEFAULT_GOAL := help
 
 help:
-	@echo "targets: build-llama-cpp  llama-cpp-models  install-ct2  ct2-models"
+	@echo "targets: build-llama-cpp  llama-cpp-models  build-tiny-gemma  tiny-gemma-models  install-ct2  ct2-models"
 
 build-llama-cpp: $(BINDIR)/llama-completion$(EXE)
 
@@ -68,3 +68,24 @@ models/ct2-%:
 
 .SECONDARY:  # keep the intermediate f16 GGUFs
 .PHONY: help build-llama-cpp llama-cpp-models install-ct2 ct2-models
+
+TINY_REF := fe2896392a867ee1b640a35acdcec1c3df8aa132
+TINY_SIZE_gemma-3-270m := 270m
+TINY_SIZE_gemma-3-1b-it := 1B
+
+.PHONY: build-tiny-gemma tiny-gemma-models
+build-tiny-gemma: tiny-gemma/build/bench
+tiny-gemma-models: $(MODELS:%=models/tiny-%.bin)
+
+tiny-gemma:
+	git clone https://github.com/fattorib/tiny-gemma.git $@
+	git -C $@ checkout --detach $(TINY_REF)
+
+tiny-gemma/build/bench: tiny_bench.cpp Makefile | tiny-gemma
+	mkdir -p tiny-gemma/build
+	$(CXX) -std=c++20 -O3 -mavx2 -mfma -ffast-math -I tiny-gemma/csrc/include $< -o $@
+
+models/tiny-%.bin: Makefile | tiny-gemma
+	mkdir -p models
+	PYTHONPATH=tiny-gemma uv run --with einops==0.8.0 python -c "from huggingface_hub import hf_hub_download; from py.convert import convert_weights; convert_weights(hf_hub_download('$(HF_ID_$*)', 'model.safetensors', revision='$(HF_REV_$*)'), '$@.tmp', '$(TINY_SIZE_$*)')"
+	mv $@.tmp $@

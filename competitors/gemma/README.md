@@ -15,6 +15,16 @@ make ct2-models          # convert the model to CTranslate2 (float32 weights)
 
 `BACKEND=cpu|cuda|hip|vulkan` overrides the llama.cpp GPU backend. HF models are downloaded on first use.
 
+## Optional single-thread CPU comparison
+
+On Linux x86-64 with AVX2 and FMA, CI also compares [tiny-gemma](https://github.com/fattorib/tiny-gemma) with CTranslate2 4.9.5 on one thread. Both use the same pinned checkpoints and Hugging Face tokenizer. The C++ adapter calls tiny-gemma’s INT8 weight-only kernels and times prefill and greedy decoding, excluding model loading and tokenization. The reports compare winners within each thread count. When counts vary, use the per-row `threads` field in JSON.
+
+```sh
+make build-tiny-gemma tiny-gemma-models
+uv run bench.py --device cpu --compute int8 --threads 1 --backends tiny-gemma,ct2
+uv run bench.py --device cpu --compute int8 --threads 1 --backends tiny-gemma,ct2 --task translate --models gemma-3-1b-it
+```
+
 ## Run
 
 ```sh

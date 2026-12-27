@@ -1,6 +1,6 @@
 name: gemma-benchmark
 
-# Compares llama.cpp, HF transformers and CTranslate2 4.9.4 and 4.9.5 (both from PyPI) on Gemma 3 270M generation (tokens/s, SQuAD F1), plus a long translation task (English to Spanish, WMT24++, BLEU).
+# Compares tiny-gemma, llama.cpp, HF transformers and CTranslate2 4.9.4 and 4.9.5 (both from PyPI) on Gemma 3 270M generation (tokens/s, SQuAD F1), plus a long translation task (English to Spanish, WMT24++, BLEU).
 # Results: job summary + results artifact.
 on:
   workflow_dispatch:
@@ -119,6 +119,24 @@ jobs:
         run: |
           uv run --with "ctranslate2==4.9.5" --with "setuptools<81" python -c "import ctranslate2; assert ctranslate2.__version__ == '4.9.5', ctranslate2.__version__"
           uv run --with "ctranslate2==4.9.5" --with "setuptools<81" bench.py --task translate --models gemma-3-1b-it --device "$DEVICE" --prompts "$SEGMENTS" --runs "$RUNS" --backends "ct2@4.9.5" 2>&1 | tee -a bench.log
+
+      - name: Compare tiny-gemma with CTranslate2 4.9.5 on one CPU thread
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        env:
+          PROMPTS: ${{ inputs.prompts }}
+          SEGMENTS: ${{ inputs.segments }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          if ! grep -qw avx2 /proc/cpuinfo || ! grep -qw fma /proc/cpuinfo; then
+            echo "Skipping tiny-gemma because AVX2 and FMA are required"
+            exit 0
+          fi
+          make build-tiny-gemma tiny-gemma-models
+          for backend in tiny-gemma ct2@4.9.5; do
+            args=(--device cpu --compute int8 --threads 1 --runs "$RUNS" --backends "$backend")
+            uv run --with "ctranslate2==4.9.5" --with "setuptools<81" bench.py "${args[@]}" --prompts "$PROMPTS" 2>&1 | tee -a bench.log
+            uv run --with "ctranslate2==4.9.5" --with "setuptools<81" bench.py "${args[@]}" --task translate --models gemma-3-1b-it --prompts "$SEGMENTS" 2>&1 | tee -a bench.log
+          done
 
       - name: Summary
         if: always()
