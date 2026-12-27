@@ -910,5 +910,41 @@
     "status": "PASS",
     "log": "silero_vad_float32_cpu.log",
     "computed_at": "2026-12-26T07:51:23+00:00"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "float32",
+    "device": "cpu",
+    "metric": "squad_f1",
+    "score": 67.78095238095239,
+    "ref": 67.78095238095239,
+    "higher": true,
+    "n": 100,
+    "items_per_s": 0.15784650791546853,
+    "convert_s": 0.000682830810546875,
+    "mismatch": null,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "PASS",
+    "log": "qwen3_5_float32_cpu.log",
+    "computed_at": "2026-12-26T22:10:54+00:00"
+  },
+  {
+    "model": "qwen3_5",
+    "quant": "int8",
+    "device": "cpu",
+    "metric": "squad_f1",
+    "score": 59.78095238095239,
+    "ref": 67.78095238095239,
+    "higher": true,
+    "n": 100,
+    "items_per_s": 0.07008124384717304,
+    "convert_s": 18.461567163467407,
+    "mismatch": null,
+    "convert": "ok",
+    "infer": "ok",
+    "status": "FAIL",
+    "log": "qwen3_5_int8_cpu.log",
+    "computed_at": "2026-12-26T23:46:28+00:00"
   }
 ]

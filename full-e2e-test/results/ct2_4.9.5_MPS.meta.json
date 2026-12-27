@@ -1,64 +1,10 @@
 {
   "skipped": [
     {
-      "model": "qwen3_8",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "qwen3_8",
+      "model": "drama3",
       "device": "mps",
       "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "qwen3_8_translate",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "qwen3_8_translate",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4_translate",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4_translate",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4_long",
-      "device": "mps",
-      "quant": "float32",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
-    },
-    {
-      "model": "gemma4_long",
-      "device": "mps",
-      "quant": "float16",
-      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+      "reason": "Estimated float16 model weights alone need 66.9 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "drama3",
@@ -67,10 +13,40 @@
       "reason": "Estimated float32 model weights alone need 133.7 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "drama3",
+      "model": "gemma4",
       "device": "mps",
       "quant": "float16",
-      "reason": "Estimated float16 model weights alone need 66.9 GiB; Mac has 24 GiB RAM"
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_long",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "gemma4_translate",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 44.6 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "omnivoice",
@@ -78,74 +54,34 @@
       "reason": "Big model excluded from standard suite; see the separate big-model report"
     },
     {
-      "model": "qwen3_8",
+      "model": "qwen3_5",
       "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "qwen3_8_translate",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "gemma4",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "gemma4_translate",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "gemma4_long",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "drama3",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "omnivoice",
-      "device": "mps",
-      "reason": "Excluded by --only"
+      "quant": "float32",
+      "reason": "Four-hour case timeout"
     },
     {
       "model": "qwen3_8",
       "device": "mps",
-      "reason": "Excluded by --only"
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
+    },
+    {
+      "model": "qwen3_8",
+      "device": "mps",
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "qwen3_8_translate",
       "device": "mps",
-      "reason": "Excluded by --only"
+      "quant": "float16",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
     },
     {
-      "model": "gemma4",
+      "model": "qwen3_8_translate",
       "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "gemma4_translate",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "gemma4_long",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "drama3",
-      "device": "mps",
-      "reason": "Excluded by --only"
-    },
-    {
-      "model": "omnivoice",
-      "device": "mps",
-      "reason": "Excluded by --only"
+      "quant": "float32",
+      "reason": "Uncached required float32 HF reference weights alone need 103.5 GiB; Mac has 24 GiB RAM"
     },
     {
       "model": "silero_vad",

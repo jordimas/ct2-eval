@@ -54,11 +54,6 @@
       "reason": "Big model excluded from standard suite; see the separate big-model report"
     },
     {
-      "model": "qwen3_5",
-      "device": "cpu",
-      "reason": "Excluded by the previous suite configuration; now included by default. See the separate big-model report for existing results."
-    },
-    {
       "model": "qwen3_8",
       "device": "cpu",
       "quant": "float32",
