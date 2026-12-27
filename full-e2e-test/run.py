@@ -85,9 +85,6 @@ def child(args):
                         "--output_dir", str(out_dir), "--quantization", quant,
                         "--force"], check=True, stdout=subprocess.DEVNULL)
     convert_s = time.time() - t0
-    go = task["ct2"](str(out_dir), cfg, data, args.device, args.threads)  # loads model
-    print("CONVERT " + json.dumps(dict(convert_s=convert_s)), flush=True)
-
     # 2. HF reference: from hf_baselines.json, computed only if not there
     hf_dev = args.hf_device or args.device
     ref = refs.get(name, cfg, hf_dev, n, data)
@@ -107,6 +104,11 @@ def child(args):
         ref_score = scorer(hf_out, data, hf_out)
         if cfg["task"] != "tts":  # TTS has no HF model, its reference is the input text
             refs.put(name, cfg, hf_dev, n, ref_score, hf_out, data=data)
+
+    # Load CT2 after reference generation so both models do not occupy memory
+    # together when the HF reference is missing.
+    go = task["ct2"](str(out_dir), cfg, data, args.device, args.threads)
+    print("CONVERT " + json.dumps(dict(convert_s=convert_s)), flush=True)
 
     # 3. CT2 run: warm-up, then timed runs
     outs = go()
