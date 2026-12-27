@@ -1,0 +1,140 @@
+name: arm-int8-investigation
+
+# Why is CTranslate2 int8 slower than llama.cpp on ARM? Builds CTranslate2 as the wheels do, with and without
+# keeping Ruy's packed weights, profiles decoding, and runs llama.cpp with and without i8mm on the same machine.
+on:
+  push:
+    branches: [arm-int8-investigation]
+  workflow_dispatch:
+
+env:
+  PYTHONUTF8: "1"
+  M: jordimas/gemma-3-1b-it
+  REV: dcc83ea841ab6100d6b47a070329e1ba4cf78752
+
+jobs:
+  arm:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04-arm, macos-15]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: OpenNMT/CTranslate2
+          ref: v4.9.5
+          path: ct2
+          submodules: recursive
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Machine
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then lscpu; grep -m1 Features /proc/cpuinfo; else sysctl -n machdep.cpu.brand_string hw.ncpu; sysctl hw.optional.arm | grep -E "DotProd|I8MM" || true; fi
+
+      - name: Python environment and model
+        run: |
+          uv venv --python 3.12 venv
+          . venv/bin/activate
+          uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu \
+            torch transformers sentencepiece "setuptools<81" wheel pybind11 "numpy"
+          uv pip install ctranslate2==4.9.5
+          ct2-transformers-converter --model $M --revision $REV --output_dir model --quantization int8
+
+      - name: PyPI wheel
+        run: |
+          . venv/bin/activate
+          echo "| build | threads | prefill tok/s | decode tok/s | output |" | tee results.md
+          echo "|---|---|---|---|---|" | tee -a results.md
+          python investigations/arm-int8/bench.py model pypi-4.9.5 1,2,4 | tee -a results.md
+
+      - name: OpenBLAS (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz | tar xz
+          cd OpenBLAS-0.3.34
+          make -j"$(nproc)" TARGET=ARMV8 NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1 >/dev/null
+          sudo make install NO_SHARED=1 >/dev/null
+
+      - name: Build CTranslate2 (baseline and cached weights)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            opts="-DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH=/opt/OpenBLAS -DWITH_OPENBLAS=ON"
+          else
+            opts="-DCMAKE_OSX_ARCHITECTURES=arm64 -DWITH_ACCELERATE=ON -DOPENMP_RUNTIME=NONE"
+          fi
+          build() {
+            cmake -S ct2 -B "build-$1" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_RUY=ON \
+              -DCMAKE_INSTALL_PREFIX="$PWD/install-$1" -DCMAKE_INSTALL_LIBDIR=lib $opts >/dev/null
+            cmake --build "build-$1" -j 4 --target install >/dev/null
+          }
+          build baseline
+          python3 investigations/arm-int8/cache_weights.py ct2
+          git -C ct2 diff --submodule=diff
+          build cached
+          . venv/bin/activate
+          uv pip uninstall ctranslate2
+          (cd ct2/python && CTRANSLATE2_ROOT="$GITHUB_WORKSPACE/install-baseline" uv pip install --no-deps --no-build-isolation .)
+
+      - name: Source builds
+        run: |
+          for v in baseline cached; do
+            lib="$PWD/install-$v/lib"
+            LD_LIBRARY_PATH="$lib" DYLD_LIBRARY_PATH="$lib" venv/bin/python investigations/arm-int8/bench.py model "$v" 1,2,4 | tee -a results.md
+          done
+
+      - name: Profile decoding (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "linux-tools-$(uname -r)" || sudo apt-get install -y -qq linux-tools-azure
+          perf=$(command -v perf); "$perf" --version || perf=$(ls /usr/lib/linux-tools*/*/perf | tail -1)
+          sudo sysctl -w kernel.perf_event_paranoid=-1
+          for v in baseline cached; do
+            LD_LIBRARY_PATH="$PWD/install-$v/lib" "$perf" record -e cpu-clock -o "$v.perf" -- venv/bin/python investigations/arm-int8/bench.py model "$v" 2 >/dev/null
+            { echo "### perf $v (2 threads)"; echo '```'; "$perf" report -i "$v.perf" --no-children --sort dso,sym 2>/dev/null | grep -v '^#' | grep . | head -25 | cut -c1-220; echo '```'; } | tee -a perf.md
+          done
+
+      - name: llama.cpp with and without i8mm
+        run: |
+          . venv/bin/activate
+          make -C competitors/gemma llama.cpp
+          src=competitors/gemma/llama.cpp
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y -qq gcc-12 g++-12
+            export CC=gcc-12 CXX=g++-12
+            declare -a variants=("i8mm:-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.6-a+fp16+dotprod+i8mm+bf16" "dotprod-only:-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod")
+          else
+            declare -a variants=("native:-DGGML_NATIVE=ON -DGGML_METAL=OFF -DGGML_BLAS=OFF")
+          fi
+          for v in "${variants[@]}"; do
+            name=${v%%:*}
+            cmake -S $src -B "llama-$name" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF ${v#*:} >/dev/null
+            cmake --build "llama-$name" --config Release -j 4 --target llama-bench llama-quantize >/dev/null
+          done
+          uv pip install gguf
+          snap=$(python -c "from huggingface_hub import snapshot_download as s; print(s('$M', revision='$REV'))")
+          PYTHONPATH=$src/gguf-py python $src/convert_hf_to_gguf.py "$snap" --outfile f16.gguf --outtype f16
+          "llama-${variants[0]%%:*}/bin/llama-quantize" f16.gguf q8.gguf q8_0 >/dev/null
+          for v in "${variants[@]}"; do
+            name=${v%%:*}
+            for t in 1 2 4; do
+              { echo "### llama.cpp $name, $t threads"; "llama-$name/bin/llama-bench" -m q8.gguf -t $t -p 400 -n 64 -r 3 -ngl 0 2>/dev/null; } | tee -a llama.md
+            done
+          done
+
+      - name: Summary
+        if: always()
+        run: cat results.md perf.md llama.md 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: arm-int8-${{ matrix.os }}
+          path: "*.md"
