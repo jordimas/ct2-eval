@@ -6,7 +6,7 @@ model_dir, workload, threads = sys.argv[1], sys.argv[2], int(sys.argv[3])
 tok = transformers.AutoTokenizer.from_pretrained("jordimas/gemma-3-1b-it", revision="dcc83ea841ab6100d6b47a070329e1ba4cf78752")
 text = "The Normans were the people who in the 10th and 11th centuries gave their name to Normandy, a region in France. " * 16
 prompt = tok.convert_ids_to_tokens(tok.encode(text))
-batch, beam = {"greedy": (1, 1), "batch8": (8, 1), "beam4": (1, 4)}[workload]
+batch, beam = {"greedy": (1, 1), "batch3": (3, 1), "batch8": (8, 1), "beam4": (1, 4)}[workload]
 # Different prompt starts, so the rows of a batch are not identical.
 prompts = [prompt[:1] + prompt[1 + i:] for i in range(batch)]
 NEW = 64 if workload == "greedy" else 32

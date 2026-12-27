@@ -1,0 +1,314 @@
+diff --git a/include/ctranslate2/layers/common.h b/include/ctranslate2/layers/common.h
+index e8ceac74..d1aa0bc0 100644
+--- a/include/ctranslate2/layers/common.h
++++ b/include/ctranslate2/layers/common.h
+@@ -156,6 +156,7 @@ namespace ctranslate2 {
+                                         const StorageView& residual,
+                                         const LayerNorm& layer_norm,
+                                         StorageView& output) const;
++      ~Dense();
+       void select_weights(const StorageView* index, const StorageView* extra_bias = nullptr);
+     private:
+       bool _packed_weight;
+diff --git a/src/cpu/backend.cc b/src/cpu/backend.cc
+index 69719705..117c6bdb 100644
+--- a/src/cpu/backend.cc
++++ b/src/cpu/backend.cc
+@@ -1,5 +1,8 @@
+ #include "backend.h"
+ 
++#include <atomic>
++#include <unordered_set>
++
+ #include "ctranslate2/utils.h"
+ #include "cpu_info.h"
+ #include "env.h"
+@@ -137,5 +140,70 @@ namespace ctranslate2 {
+     }
+ #  endif
+ #endif
++
++    static thread_local bool constant_gemm_weight = false;
++    static std::atomic<uint64_t> gemm_weight_epoch{0};
++
++    ConstantGemmWeightScope::ConstantGemmWeightScope(bool enabled)
++      : _previous(constant_gemm_weight) {
++      constant_gemm_weight = enabled;
++    }
++
++    ConstantGemmWeightScope::~ConstantGemmWeightScope() {
++      constant_gemm_weight = _previous;
++    }
++
++    void invalidate_gemm_weight_cache() {
++      gemm_weight_epoch.fetch_add(1);
++    }
++
++#ifdef CT2_WITH_RUY
++    bool is_constant_gemm_weight() {
++      return constant_gemm_weight;
++    }
++
++    bool transpose_constant_gemm_weight() {
++      static const bool enabled = read_bool_from_env("CT2_RUY_TRANSPOSE", /*default=*/true);
++      return enabled;
++    }
++
++    bool use_ruy_weight_cache(const void* weight, dim_t bytes) {
++      if (!constant_gemm_weight)
++        return false;
++
++      static const dim_t budget = [] {
++        const std::string value = read_string_from_env("CT2_RUY_WEIGHT_CACHE_MB");
++        return static_cast<dim_t>(value.empty() ? 4096 : std::stoll(value)) << 20;
++      }();
++      // Weights admitted in the cache of this thread. Weights over the budget are
++      // never admitted: evicting instead would make layers that run in turn miss
++      // on every call.
++      static thread_local std::unordered_set<const void*> cached;
++      static thread_local dim_t cached_bytes = 0;
++      static thread_local uint64_t epoch = 0;
++      static thread_local const ruy::Context* configured = nullptr;
++
++      ruy::Context* context = get_ruy_context();
++      const uint64_t current_epoch = gemm_weight_epoch.load();
++      if (configured != context || epoch != current_epoch) {
++        // Also clears the cache. The limit leaves room for the padding and sums
++        // of the packed format, so that Ruy does not evict admitted weights.
++        context->set_max_prepacked_cache_bytes(2 * budget);
++        cached.clear();
++        cached_bytes = 0;
++        configured = context;
++        epoch = current_epoch;
++      }
++
++      if (cached.count(weight))
++        return true;
++      if (bytes > budget - cached_bytes)
++        return false;
++      cached.insert(weight);
++      cached_bytes += bytes;
++      return true;
++    }
++#endif
++
+   }
+ }
+diff --git a/src/cpu/backend.h b/src/cpu/backend.h
+index 5283a68d..bff9e840 100644
+--- a/src/cpu/backend.h
++++ b/src/cpu/backend.h
+@@ -37,5 +37,34 @@ namespace ctranslate2 {
+ #  endif
+ #endif
+ 
++    // Within this scope, the "b" matrix of INT8 GEMMs run by the calling thread
++    // is a model weight: it stays at the same address with the same values until
++    // invalidate_gemm_weight_cache() is called, so a backend may keep its own
++    // packed copy of it between calls.
++    class ConstantGemmWeightScope {
++    public:
++      explicit ConstantGemmWeightScope(bool enabled);
++      ~ConstantGemmWeightScope();
++    private:
++      const bool _previous;
++    };
++
++    // Must be called before the memory of a weight is released.
++    void invalidate_gemm_weight_cache();
++
++#ifdef CT2_WITH_RUY
++    // Returns true if the calling thread is in an enabled ConstantGemmWeightScope.
++    bool is_constant_gemm_weight();
++
++    // Constant weights are multiplied transposed (C^T = B^T * A^T), unless
++    // CT2_RUY_TRANSPOSE=0, in which case they are only cached.
++    bool transpose_constant_gemm_weight();
++
++    // Returns true if the calling thread may keep a packed copy of this weight in
++    // its Ruy context, i.e. we are in a ConstantGemmWeightScope and the weight
++    // fits in the cache budget (CT2_RUY_WEIGHT_CACHE_MB).
++    bool use_ruy_weight_cache(const void* weight, dim_t bytes);
++#endif
++
+   }
+ }
+diff --git a/src/cpu/primitives.cc b/src/cpu/primitives.cc
+index 07554360..2b6f64ff 100644
+--- a/src/cpu/primitives.cc
++++ b/src/cpu/primitives.cc
+@@ -1086,21 +1086,8 @@ namespace ctranslate2 {
+         throw std::invalid_argument("Ruy GEMM does not support custom leading dimensions");
+ 
+       ruy::Context *context = cpu::get_ruy_context();
+-
+-      const ruy::Order order_a = transpose_a ? ruy::Order::kColMajor : ruy::Order::kRowMajor;
+-      const ruy::Order order_b = transpose_b ? ruy::Order::kColMajor : ruy::Order::kRowMajor;
+-
+-      ruy::Matrix<std::int8_t> lhs;
+-      ruy::MakeSimpleLayout(m, k, order_a, lhs.mutable_layout());
+-      lhs.set_data(a);
+-
+-      ruy::Matrix<std::int8_t> rhs;
+-      ruy::MakeSimpleLayout(k, n, order_b, rhs.mutable_layout());
+-      rhs.set_data(b);
+-
+-      ruy::Matrix<std::int32_t> dst;
+-      ruy::MakeSimpleLayout(m, n, ruy::Order::kRowMajor, dst.mutable_layout());
+-      dst.set_data(c);
++      const bool constant_b = cpu::is_constant_gemm_weight();
++      const bool cache_b = constant_b && cpu::use_ruy_weight_cache(b, k * n);
+ 
+       int32_t *tmp_c = nullptr;
+ 
+@@ -1110,7 +1097,57 @@ namespace ctranslate2 {
+       }
+ 
+       ruy::MulParams<std::int32_t, std::int32_t> mul_params;
+-      ruy::Mul(lhs, rhs, mul_params, context, &dst);
++      if (constant_b && cpu::transpose_constant_gemm_weight()) {
++        // Compute C^T = B^T * A^T, which has the memory layout of C. B is then the
++        // LHS, whose packed form can be kept for any m, and a single column of C uses
++        // a dedicated Ruy kernel: it is much faster than the generic one, which
++        // is only worth it from a few columns.
++        const dim_t columns = m < 4 && !transpose_a ? 1 : m;
++        for (dim_t i = 0; i < m; i += columns) {
++          ruy::Matrix<std::int8_t> lhs;
++          ruy::MakeSimpleLayout(n, k,
++                                transpose_b ? ruy::Order::kRowMajor : ruy::Order::kColMajor,
++                                lhs.mutable_layout());
++          lhs.set_data(b);
++          if (cache_b)
++            lhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
++
++          // With transpose_a, A is stored as k x m in row major order.
++          ruy::Matrix<std::int8_t> rhs;
++          if (transpose_a) {
++            ruy::MakeSimpleLayout(k, m, ruy::Order::kRowMajor, rhs.mutable_layout());
++            rhs.set_data(a);
++          } else {
++            ruy::MakeSimpleLayout(k, columns, ruy::Order::kColMajor, rhs.mutable_layout());
++            rhs.set_data(a + i * k);
++          }
++
++          ruy::Matrix<std::int32_t> dst;
++          ruy::MakeSimpleLayout(n, columns, ruy::Order::kColMajor, dst.mutable_layout());
++          dst.set_data(c + i * n);
++
++          ruy::Mul(lhs, rhs, mul_params, context, &dst);
++        }
++      } else {
++        const ruy::Order order_a = transpose_a ? ruy::Order::kColMajor : ruy::Order::kRowMajor;
++        const ruy::Order order_b = transpose_b ? ruy::Order::kColMajor : ruy::Order::kRowMajor;
++
++        ruy::Matrix<std::int8_t> lhs;
++        ruy::MakeSimpleLayout(m, k, order_a, lhs.mutable_layout());
++        lhs.set_data(a);
++
++        ruy::Matrix<std::int8_t> rhs;
++        ruy::MakeSimpleLayout(k, n, order_b, rhs.mutable_layout());
++        rhs.set_data(b);
++        if (cache_b)
++          rhs.set_cache_policy(ruy::CachePolicy::kAlwaysCache);
++
++        ruy::Matrix<std::int32_t> dst;
++        ruy::MakeSimpleLayout(m, n, ruy::Order::kRowMajor, dst.mutable_layout());
++        dst.set_data(c);
++
++        ruy::Mul(lhs, rhs, mul_params, context, &dst);
++      }
+ 
+       if (alpha != 1.0f) {
+         cpu::parallel_for(0, m * n, cpu::GRAIN_SIZE / 2, [&](dim_t begin, dim_t end) {
+diff --git a/src/layers/common.cc b/src/layers/common.cc
+index a4ad59f4..09d24dac 100644
+--- a/src/layers/common.cc
++++ b/src/layers/common.cc
+@@ -336,6 +336,12 @@ namespace ctranslate2 {
+       return _partial_weight ? _partial_weight.dim(0) : _weight.dim(0);
+     }
+ 
++    Dense::~Dense() {
++      // The weight can be released with this layer: drop the packed copies.
++      if (_weight.device() == Device::CPU && _weight.dtype() == DataType::INT8)
++        cpu::invalidate_gemm_weight_cache();
++    }
++
+     void Dense::select_weights(const StorageView* index, const StorageView* extra_bias) {
+       if (index) {
+         if (_packed_weight)
+@@ -421,7 +427,12 @@ namespace ctranslate2 {
+         }
+ 
+         StorageView qoutput(DataType::INT32, device);
+-        _gemm_op(qinput, *weight, qoutput, compensation);
++        {
++          // Partial weights are rebuilt for each batch and must not be cached.
++          const cpu::ConstantGemmWeightScope constant_weight(device == Device::CPU
++                                                             && weight == &_weight);
++          _gemm_op(qinput, *weight, qoutput, compensation);
++        }
+         _dequantize_op(qoutput,
+                        qinput_scale,
+                        *qscale,
+diff --git a/tests/ops_test.cc b/tests/ops_test.cc
+index 66079db1..67ded782 100644
+--- a/tests/ops_test.cc
++++ b/tests/ops_test.cc
+@@ -3,6 +3,7 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <limits>
++#include <random>
+ #include <set>
+ #include "test_utils.h"
+ #include "ctranslate2/layers/attention.h"
+@@ -12,6 +13,7 @@
+ #include "ctranslate2/ops/audio_embedding.h"
+ #include "ctranslate2/primitives.h"
+ #include "ctranslate2/random.h"
++#include "cpu/backend.h"
+ #ifdef CT2_WITH_MPS
+ #  include <atomic>
+ #  include <chrono>
+@@ -281,6 +283,40 @@ TEST(OpDeviceTest, GatherInPlaceLarger) {
+   EXPECT_NE(data.buffer(), data_ptr);
+ }
+ 
++// A backend may keep a packed copy of a constant int8 weight between calls.
++TEST(OpTest, GemmInt8ConstantWeight) {
++  if (!cpu::has_gemm_backend(ComputeType::INT8))
++    GTEST_SKIP();
++  const dim_t k = 67;
++  const dim_t n = 131;
++  std::mt19937 generator(1);
++  std::uniform_int_distribution<int> distribution(-127, 127);
++  auto fill = [&](StorageView& x) {
++    for (dim_t i = 0; i < x.size(); ++i)
++      x.data<int8_t>()[i] = static_cast<int8_t>(distribution(generator));
++  };
++  const ops::Gemm gemm(1, 0, false, true);
++  StorageView b({n, k}, DataType::INT8);
++
++  // The second iteration rewrites the weight at the same address.
++  for (int weight = 0; weight < 2; ++weight) {
++    fill(b);
++    cpu::invalidate_gemm_weight_cache();
++    for (const dim_t m : {1, 3, 4, 9}) {
++      StorageView a({m, k}, DataType::INT8);
++      fill(a);
++      StorageView expected(DataType::INT32);
++      gemm(a, b, expected);
++      for (int call = 0; call < 2; ++call) {
++        StorageView c(DataType::INT32);
++        const cpu::ConstantGemmWeightScope scope(true);
++        gemm(a, b, c);
++        expect_storage_eq(c, expected);
++      }
++    }
++  }
++}
++
+ TEST(OpTest, GemmInt16) {
+   if (!mayiuse_int16(Device::CPU))
+     return;

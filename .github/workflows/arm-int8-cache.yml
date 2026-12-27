@@ -1,0 +1,91 @@
+name: arm-int8-cache
+
+# Int8 weight cache alone against cache plus transpose, on ARM.
+on:
+  push:
+    branches: [arm-int8-investigation]
+  workflow_dispatch:
+
+env:
+  PYTHONUTF8: "1"
+  CT2_SHA: 31c2ab60
+
+jobs:
+  ab:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04-arm, macos-15]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: CTranslate2 sources
+        run: |
+          git clone -q https://github.com/OpenNMT/CTranslate2 ct2
+          git -C ct2 checkout -q $CT2_SHA
+          git -C ct2 submodule update -q --init --recursive third_party/ruy third_party/spdlog third_party/cpu_features third_party/googletest third_party/cxxopts
+
+      - name: Python environment and models
+        run: |
+          uv venv --python 3.12 venv
+          . venv/bin/activate
+          uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu \
+            torch transformers sentencepiece "setuptools<81" wheel pybind11 numpy
+          uv pip install ctranslate2==4.9.5
+          ct2-transformers-converter --model jordimas/gemma-3-1b-it --revision dcc83ea841ab6100d6b47a070329e1ba4cf78752 --output_dir model-1b --quantization int8
+          ct2-transformers-converter --model unsloth/gemma-3-270m --revision edcf1fe394ee1168e7c5538afd104cfb1f7947e6 --output_dir model-270m --quantization int8
+          uv pip uninstall ctranslate2
+
+      - name: OpenBLAS (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz | tar xz
+          cd OpenBLAS-0.3.34
+          make -j"$(nproc)" TARGET=ARMV8 NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1 >/dev/null
+          sudo make install NO_SHARED=1 >/dev/null
+
+      - name: Build baseline, stock-Ruy and patched-Ruy variants
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            opts="-DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH=/opt/OpenBLAS -DWITH_OPENBLAS=ON"
+          else
+            opts="-DCMAKE_OSX_ARCHITECTURES=arm64 -DWITH_ACCELERATE=ON -DOPENMP_RUNTIME=NONE"
+          fi
+          build() {
+            cmake -S ct2 -B "build-$1" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_RUY=ON \
+              -DCMAKE_INSTALL_PREFIX="$PWD/install-$1" -DCMAKE_INSTALL_LIBDIR=lib $opts $2 >/dev/null
+            cmake --build "build-$1" -j 4 >/dev/null
+            cmake --install "build-$1" >/dev/null
+          }
+          build baseline
+          . venv/bin/activate
+          (cd ct2/python && CTRANSLATE2_ROOT="$GITHUB_WORKSPACE/install-baseline" uv pip install --no-deps --no-build-isolation .)
+          git -C ct2 apply ../investigations/arm-int8/patch/ctranslate2-switch.diff
+          git -C ct2 apply ../investigations/arm-int8/patch/stock-ruy.diff
+          build stock -DBUILD_TESTS=ON
+          git -C ct2 apply -R ../investigations/arm-int8/patch/stock-ruy.diff
+          git -C ct2/third_party/ruy apply ../../../investigations/arm-int8/patch/ruy.diff
+          build patched -DBUILD_TESTS=ON
+
+      - name: C++ tests
+        run: |
+          for v in stock patched; do echo "== $v"; "build-$v/tests/ctranslate2_test" ct2/tests/data | tail -40; done
+
+      - name: Benchmark
+        env:
+          ROUNDS: ${{ runner.os == 'macOS' && '2' || '3' }}
+        run: |
+          venv/bin/python investigations/arm-int8/run_cache.py | tee ab.md
+          cat ab.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: arm-int8-cache-${{ matrix.os }}
+          path: ab.md

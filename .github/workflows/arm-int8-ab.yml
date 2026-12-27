@@ -2,8 +2,6 @@ name: arm-int8-ab
 
 # CTranslate2 master against master with the Ruy int8 decoding changes (investigations/arm-int8/patch), on ARM.
 on:
-  push:
-    branches: [arm-int8-investigation]
   workflow_dispatch:
 
 env:
